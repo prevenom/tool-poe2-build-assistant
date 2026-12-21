@@ -17,7 +17,7 @@ For players who want to make build decisions with real numbers without operating
 - Use, craft or sell: a pasted item's modifiers are recognised with tier (and the best tier its item level allows), prefix or suffix, and free slots. The tool shows what the best modifier for each free slot would add, the weakest modifier to replace, and how many top-tier modifiers it has. It knows no prices: for selling it points to the trade site, where you search yourself.
 - What a replacement needs: for every equipped slot, the resistances and attributes the build would miss with that slot empty (the minimum a replacement must bring, e.g. for a trade search), and the life, EHP and damage the item carries
 - Trade filter per slot: item class, maximum level and attribute requirements, minimum resistances and attributes (as the trade site's pseudo stats), what to keep from the worn item (life, movement speed, …) and weights for two weighted sums (damage and defence) of the most valuable modifiers, to copy as text. The tool never searches the trade site: you search and buy yourself
-- Price check (optional): [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2), a separate program, shown inside the tool; see [Exiled Exchange 2](#exiled-exchange-2-optional)
+- Price check (optional): [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2), a separate program, shown next to the item comparison; see [Exiled Exchange 2](#exiled-exchange-2-optional)
 - Paste a jewel → tried in every jewel socket of the passive tree that is allocated or a few points away (path included)
 - Summarise the build and point out weaknesses. The overview lists mechanics of the build that PoB does not calculate (Ambush, Darkness, Stealth, Jagged Edge shards and others), so they are not missing from the number unnoticed
 - Realistic conditions: if the main skill crits so often that 4 seconds without a crit are rare (25 % or less), the tool switches PoB's "Have you Crit Recently?" on and says so, because bonuses for "no Critical Hit recently" would otherwise be counted as always active
@@ -126,7 +126,8 @@ folder that contains `runtime\` and `src\`, and start with `PYTHONPATH=src pytho
 
 `setup.cmd -ExiledExchange` adds [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT), the price checker many players know. It is used like Path of Building: its own program from its official releases (checked against the published checksum), in `ee2\`, nothing of it copied or rebuilt here.
 
-- The **Price check** view starts it (local port 8770) and shows its page: paste an item there. While it runs, its hotkeys and overlay work in the game too.
+- **Items → Price check** hands the pasted item to it and shows its price window next to the comparison, in the look of this tool; it starts the program if needed (local port 8770). Its page passes through a small relay on this PC (port 8771) that only adds a style sheet and the hand-over. While it runs, its hotkeys and overlay work in the game too.
+- League and other settings are its own: Shift + Space in the game.
 - It serves a list of the trade site's stats. With it, the trade filter marks stats that exist twice as **(Local)** where the item has the local version (for example `+# to Armour (Local)` on boots). The list is kept after the first start.
 - It updates with the other updates, while it is not running; `[updates] exiled_exchange = false` turns that off.
 

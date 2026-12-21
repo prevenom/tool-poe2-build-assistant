@@ -8,7 +8,11 @@ import os
 import pathlib
 import sys
 import tempfile
+import threading
 import unittest
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
@@ -35,6 +39,62 @@ class LocalStats(unittest.TestCase):
         self.assertEqual(m("#% increased Attack Speed", "Weapon 2", "Quiver"), "#% increased Attack Speed")
         self.assertEqual(m("#% increased Attack Speed", "Gloves", "Gloves"), "#% increased Attack Speed")
         self.assertEqual(m("+# to maximum Life", "Boots", "Boots"), "+# to maximum Life")
+
+
+class RelayPage(unittest.TestCase):
+    """A small server stands in for Exiled Exchange 2."""
+
+    @classmethod
+    def setUpClass(cls):
+        class Program(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                code, body = (200, b"<html><head><title>x</title></head></html>") if self.path == "/" else (429, self.path.encode())
+                self.send_response(code)
+                self.send_header("X-Rate-Limit-Rules", "Ip")
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_POST(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(self.rfile.read(int(self.headers["Content-Length"])))
+        cls.program = ThreadingHTTPServer(("127.0.0.1", 0), Program)
+        handler = type("R", (exchange.Relay,), {"upstream": f"http://127.0.0.1:{cls.program.server_address[1]}"})
+        cls.relay = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        for s in (cls.program, cls.relay):
+            threading.Thread(target=s.serve_forever, daemon=True).start()
+        cls.url = f"http://127.0.0.1:{cls.relay.server_address[1]}"
+
+    @classmethod
+    def tearDownClass(cls):
+        for s in (cls.program, cls.relay):
+            s.shutdown()
+            s.server_close()
+
+    def get(self, path, data=None, **headers):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(self.url + path, data=data, headers=headers), timeout=10) as r:
+                return r.status, r.read().decode(), r.headers
+        except urllib.error.HTTPError as e:
+            with e:
+                return e.code, e.read().decode(), e.headers
+
+    def test_page_gets_the_look_and_the_rest_passes_unchanged(self):
+        code, body, _ = self.get("/")
+        self.assertEqual(code, 200)
+        self.assertLess(body.index("/ee2-embed.js"), body.index("<title>"))
+        self.assertIn("/ee2-embed.css", body)
+        self.assertIn("price-window", self.get("/ee2-embed.css")[1])
+        code, body, headers = self.get("/proxy/www.example.com/a,b?query=1")  # an error answer keeps code and headers
+        self.assertEqual((code, body, headers["X-Rate-Limit-Rules"]), (429, "/proxy/www.example.com/a,b?query=1", "Ip"))
+        self.assertEqual(self.get("/proxy/x", data=b'{"q": 1}', Origin=self.url)[1], '{"q": 1}')
+
+    def test_foreign_websites_are_refused(self):
+        self.assertEqual(self.get("/", Origin="https://evil.example")[0], 403)
+        self.assertEqual(self.get("/", Host="evil.example")[0], 403)
 
 
 class Install(unittest.TestCase):

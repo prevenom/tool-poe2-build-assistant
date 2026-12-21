@@ -41,7 +41,7 @@ const S = {
   sug: null, sel: null, nodeEval: {}, gems: null, gemsBusy: false, cmp: null, cmpBusy: false,
   plan: null, chatBusy: false, busy: new Set(),
 };
-const VIEWS = ["overview", "tree", "items", "craft", "gems", "plan", "quests", "price", "chat"];
+const VIEWS = ["overview", "tree", "items", "craft", "gems", "plan", "quests", "chat"];
 const api = (what) => `/api/c/${encodeURIComponent(S.char)}/${what}`;
 
 function setBusy(key, on) { on ? S.busy.add(key) : S.busy.delete(key); renderStatus(); }
@@ -114,7 +114,6 @@ function show(v) {
   if (v === "quests") loadQuests();
   if (v === "craft") loadCraft();
   if (v === "items") loadSlots();
-  if (v === "price") loadPrice();
   if (v === "chat") scrollChat();
   renderView();
 }
@@ -124,27 +123,6 @@ function renderView() {
 }
 document.querySelectorAll(".nav button").forEach((b) => (b.onclick = () => show(b.dataset.v)));
 matchMedia("(min-width: 1180px)").addEventListener("change", () => { if (S.view === "chat") show("overview"); });
-
-/* ---------- Price check: the page of Exiled Exchange 2, a separate program ---------- */
-async function loadPrice(start = false) {
-  const el = $("view-price");
-  if (el.querySelector("iframe") && !start) return;      // keep its page and a running price check
-  const head = `<div class="page-head"><h1>${t("Price check")}</h1><span class="sub">${t("by Exiled Exchange 2, a separate program")}</span></div>`;
-  const panel = (html) => { el.innerHTML = head + `<section class="panel">${html}</section>`; };
-  if (start) panel(`<div class="busy-line"><span class="dot busy"></span>${t("Starting Exiled Exchange 2 (up to half a minute)…")}</div>`);
-  let i;
-  try { i = await call(start ? "/api/ee2/start" : "/api/ee2", start ? {} : undefined); }
-  catch (e) { panel(`<div class="err">${esc(e.message)}</div>`); return; }
-  const local = ["127.0.0.1", "localhost"].includes(location.hostname);
-  const risk = `<div class="note">${t("It queries the trade site itself. Grinding Gear Games tolerates such tools but does not approve them; you use it at your own risk.")}</div>`;
-  if (!i.installed) panel(`<div>${t("Not installed. To add it, run this in the tool's folder:")} <code>setup.cmd -ExiledExchange -SkipPoB -SkipOllama</code></div>${risk}`);
-  else if (!local) panel(`<div>${t("Only available on the PC the assistant runs on.")}</div>`);
-  else if (!i.running) {
-    panel(`<div>${t("While it runs, its hotkeys and overlay also work in the game.")}</div>${risk}` +
-      `<div class="line" style="margin-top:10px"><button class="btn primary" id="ee2Go">${t("Start Exiled Exchange 2")}</button></div>`);
-    $("ee2Go").onclick = () => loadPrice(true);
-  } else el.innerHTML = head + `<iframe class="ee2" title="Exiled Exchange 2" src="${esc(i.url)}/" allow="clipboard-read; clipboard-write"></iframe>`;
-}
 
 /* ---------- Overview ---------- */
 function bar(name, v, max, tone, cap, txt) {
@@ -253,11 +231,14 @@ function renderItems() {
   const el = $("view-items");
   if (!el.dataset.ready) {
     el.innerHTML = `<div class="page-head"><h1>${t("Compare an item")}</h1><span class="sub">${t("Hover the item in game, press Ctrl+C, paste it here.")}</span></div>` +
-      `<div class="grid"><section class="panel span2"><div class="form">` +
+      `<div class="item-cols"><section class="panel item-form"><div class="form">` +
       `<textarea id="itemText" placeholder="Item Class: Daggers&#10;Rarity: Rare&#10;…"></textarea>` +
       `<div class="line"><label>${t("Slot")} <select id="itemSlot">${SLOTS.map((s) => `<option value="${s}">${s === "auto" ? t("Automatic") : t(s)}</option>`).join("")}</select></label>` +
-      `<button class="btn primary" id="itemGo" style="align-self:end">${t("Compare")}</button></div></div></section></div><div id="itemResult"></div><div id="slotNeeds"></div>`;
+      `<button class="btn primary" id="itemGo" style="align-self:end">${t("Compare")}</button>` +
+      `<button class="btn" id="priceGo" style="align-self:end" hidden>${t("Price check")}</button></div></div></section>` +
+      `<section class="panel price-panel" id="itemPrice" hidden></section><div id="itemResult"></div></div><div id="slotNeeds"></div>`;
     el.dataset.ready = "1";
+    setupPrice();
     $("itemGo").onclick = compareItem;
   }
   renderSlotNeeds();
@@ -325,6 +306,42 @@ function appraisalHtml(a, best) {
   return `<div class="page-head" style="margin-top:22px"><h1>${t("Use, craft or sell?")}</h1></div><div class="grid">${use}${crafting}${sell}${mods}</div>`;
 }
 // A jewel is tried in the jewel sockets of the passive tree (allocated ones and those within reach)
+// Price check by Exiled Exchange 2, a separate program the player installed: its price window next to the comparison.
+// It asks the trade site itself, once per click here.
+async function setupPrice() {
+  if (!["127.0.0.1", "localhost"].includes(location.hostname)) return;
+  try { if (!(await call("/api/ee2")).installed) return; } catch { return; }
+  const go = $("priceGo"); if (!go) return;
+  go.hidden = false; go.onclick = priceCheck;
+}
+async function priceCheck() {
+  const text = $("itemText").value.trim(), el = $("itemPrice"), go = $("priceGo");
+  if (!text) { $("itemText").focus(); return; }
+  const head = (sub) => `<h2>${t("Price")}<span class="sub">${esc(sub)}</span></h2>`;
+  el.hidden = false; go.disabled = true;
+  try {
+    let i = await call("/api/ee2");
+    if (!i.running) {
+      el.innerHTML = head("Exiled Exchange 2") + `<div class="busy-line"><span class="dot busy"></span>${t("Starting Exiled Exchange 2 (up to half a minute)…")}</div>`;
+      i = await call("/api/ee2/start", {});
+    }
+    let f = el.querySelector("iframe");
+    if (!f || f.dataset.settings !== i.settings) {       // first time, or its settings (league) changed
+      el.innerHTML = head(t("Exiled Exchange 2 · league {l}", { l: i.league || "?" })) + `<iframe class="ee2" title="Exiled Exchange 2" allow="clipboard-write"></iframe>` +
+        `<div class="note">${t("It asks the trade site itself; GGG tolerates such tools but does not approve them. League and filters: Shift + Space in the game.")}</div>`;
+      f = el.querySelector("iframe");
+      f.dataset.settings = i.settings;
+      await new Promise((ok, bad) => {
+        const done = (e) => { if (e.source === f.contentWindow && e.data?.ee2Ready) { removeEventListener("message", done); ok(); } };
+        addEventListener("message", done);
+        setTimeout(() => bad(new Error(t("Exiled Exchange 2 did not load. Try again."))), 20000);
+        f.src = i.url + "/";
+      });
+    }
+    f.contentWindow.postMessage({ ee2Item: text }, i.url);
+  } catch (e) { el.innerHTML = head("Exiled Exchange 2") + `<div class="err">${esc(e.message)}</div>`; }
+  go.disabled = false;
+}
 // What each worn item carries: resistances and attributes the build would miss with the slot empty
 async function loadSlots() {
   if (!S.char || S.slots) return;
@@ -1451,7 +1468,6 @@ async function refreshInPlace() {
     loadPassives(); loadHeat();
   } else if (S.tree) { S.tree = null; tview = null; if (S.view === "tree") loadTree(); }
   $("charSub").textContent = ov.error ? "" : t("{class}, level {level}", { class: ov.ascendancy || t(ov.class), level: ov.level });
-  $("view-items").dataset.ready = "";
   loadHistory(); renderView(); renderStatus(); queueDraw();
   if (S.view === "plan") loadPlan();
   if (S.view === "quests") loadQuests();

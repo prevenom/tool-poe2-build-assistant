@@ -161,14 +161,11 @@ const TRANSLATIONS = {
     "Skills lost with the swap: {list}": "Skills, die mit dem Tausch wegfallen: {list}",
     "New skills from this item: {list}": "Neue Skills durch dieses Item: {list}",
     "At {q} % quality: {skill} damage {pct} (the numbers here use the item's real quality)": "Bei {q} % Qualität: {skill}-Schaden {pct} (die Zahlen hier nutzen die echte Qualität des Items)",
-    "Price check": "Preisprüfung", "by Exiled Exchange 2, a separate program": "von Exiled Exchange 2, einem eigenständigen Programm",
+    "Price check": "Preis prüfen", "Price": "Preis", "Exiled Exchange 2 · league {l}": "Exiled Exchange 2 · Liga {l}",
     "Starting Exiled Exchange 2 (up to half a minute)…": "Starte Exiled Exchange 2 (bis zu einer halben Minute) …",
-    "It queries the trade site itself. Grinding Gear Games tolerates such tools but does not approve them; you use it at your own risk.":
-      "Es fragt die Handelsseite selbst ab. Grinding Gear Games duldet solche Tools, gibt sie aber nicht frei; du nutzt es auf eigenes Risiko.",
-    "Not installed. To add it, run this in the tool's folder:": "Nicht installiert. Zum Hinzufügen im Tool-Ordner ausführen:",
-    "Only available on the PC the assistant runs on.": "Nur auf dem PC verfügbar, auf dem der Assistent läuft.",
-    "While it runs, its hotkeys and overlay also work in the game.": "Solange es läuft, funktionieren seine Hotkeys und sein Overlay auch im Spiel.",
-    "Start Exiled Exchange 2": "Exiled Exchange 2 starten",
+    "Exiled Exchange 2 did not load. Try again.": "Exiled Exchange 2 wurde nicht geladen. Versuch es noch einmal.",
+    "It asks the trade site itself; GGG tolerates such tools but does not approve them. League and filters: Shift + Space in the game.":
+      "Es fragt die Handelsseite selbst ab; GGG duldet solche Tools, gibt sie aber nicht frei. Liga und Filter: Umschalt + Leertaste im Spiel.",
     "Trade filter": "Trade-Filter", "Values for your own search on the trade site. The tool does not search there.": "Werte für deine eigene Suche auf der Trade-Seite. Das Tool sucht dort nicht selbst.",
     "Search basics": "Grundlagen der Suche", "Item class": "Item-Klasse", "Max. level requirement": "Max. Stufenanforderung", "Max. requirements": "Max. Anforderungen",
     "Requirements": "Anforderungen", "level": "Stufe", "Minimum values": "Mindestwerte", "Keep from the worn item": "Vom getragenen Item behalten",

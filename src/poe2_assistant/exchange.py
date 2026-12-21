@@ -13,7 +13,9 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .config import REPO
 
@@ -52,7 +54,97 @@ def running() -> bool:
 
 
 def info() -> dict:
-    return {"supported": os.name == "nt", "installed": installed(), "version": version(), "running": running(), "url": URL}
+    out = {"supported": os.name == "nt", "installed": installed(), "version": version(), "running": False}
+    try:
+        state = json.loads(_get(URL + "/config", timeout=1.5))
+        out["running"] = "version" in state
+        out["league"] = json.loads(state.get("contents") or "{}").get("leagueId")
+        # The page reads its settings once: a new value tells the tool to load it again
+        out["settings"] = hashlib.sha256((state.get("contents") or "").encode()).hexdigest()[:12]
+    except (OSError, ValueError):
+        pass
+    if out["running"]:
+        out["url"] = relay_url()
+    return out
+
+
+# ---------- Its page inside this tool ----------
+WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
+RELAY_PORT = 8771
+_relay = None
+
+
+class Relay(BaseHTTPRequestHandler):
+    """Passes Exiled Exchange 2's own local server on, and adds a style sheet and a small script to its page
+    (web/ee2-embed.*): only the price window, in this tool's look, and an item can be handed over. The program
+    itself is not changed, and what it asks the trade site is its own request. Only reachable from this PC."""
+    upstream = URL
+    protocol_version = "HTTP/1.1"
+    SKIP = {"connection", "keep-alive", "transfer-encoding", "content-length", "content-encoding", "host",
+            "accept-encoding", "access-control-allow-origin"}
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def _answer(self, code: int, headers, body: bytes):
+        self.send_response(code)
+        for k, v in headers:
+            if k.lower() not in self.SKIP:
+                self.send_header(k, v)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _own_page(self) -> bool:
+        """Only this relay's own page may use it: no other host name, no request from a foreign website."""
+        port = self.server.server_address[1]
+        hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        origin = self.headers.get("Origin")
+        return self.headers.get("Host") in hosts and (origin is None or origin.removeprefix("http://") in hosts)
+
+    def _pass(self):
+        try:
+            if not self._own_page():
+                return self._answer(403, [], b"")
+            if self.path in ("/ee2-embed.css", "/ee2-embed.js"):
+                with open(os.path.join(WEB, self.path[1:]), "rb") as f:
+                    kind = "text/css" if self.path.endswith("css") else "text/javascript"
+                    return self._answer(200, [("Content-Type", kind + "; charset=utf-8"), ("Cache-Control", "no-store")], f.read())
+            n = int(self.headers.get("Content-Length") or 0)
+            data = self.rfile.read(n) if n else None
+            req = urllib.request.Request(self.upstream + self.path, data=data, method=self.command,
+                                         headers={k: v for k, v in self.headers.items() if k.lower() not in self.SKIP | {"origin", "referer"}})
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    code, headers, body = r.status, r.headers.items(), r.read()
+            except urllib.error.HTTPError as e:  # e.g. rate limited by the trade site: the page shows it
+                code, headers, body = e.code, e.headers.items(), e.read()
+            if self.path.split("?")[0] == "/" and b"<head>" in body:
+                body = body.replace(b"<head>", b'<head><script src="/ee2-embed.js"></script>', 1)
+                body = body.replace(b"</head>", b'<link rel="stylesheet" href="/ee2-embed.css"></head>', 1)
+            self._answer(code, headers, body)
+        except ConnectionError:
+            self.close_connection = True
+        except OSError:
+            self._answer(502, [], b"Exiled Exchange 2 does not answer.")
+
+    do_GET = do_POST = _pass
+
+
+def relay_url(handler=Relay, port: int = RELAY_PORT) -> str:
+    """Starts the relay once and returns its address (another free port if the usual one is taken)."""
+    global _relay
+    with _lock:
+        if _relay is None:
+            class Server(ThreadingHTTPServer):
+                daemon_threads = True
+                allow_reuse_address = os.name != "nt"  # see DualServer in server.py
+            try:
+                _relay = Server(("127.0.0.1", port), handler)
+            except OSError:
+                _relay = Server(("127.0.0.1", 0), handler)
+            threading.Thread(target=_relay.serve_forever, name="ee2-relay", daemon=True).start()
+        return f"http://127.0.0.1:{_relay.server_address[1]}"
 
 
 def start() -> dict:
