@@ -21,5 +21,6 @@ if errorlevel 1 (
 )
 rem In its own window, so the server keeps running when this was started without a console
 rem (e.g. from a script or a scheduled task) or when this window closes
+rem Without opening the browser again: open pages (tabs, widgets) reconnect by themselves
 echo Starting the assistant in a new window.
-start "PoE2 Build Assistant" "%~dp0start.cmd"
+start "PoE2 Build Assistant" "%~dp0start.cmd" --no-browser
