@@ -117,7 +117,7 @@ tb.items = [open("item.txt", encoding="utf-8").read()]   # compare_item reads pa
 print(tb.run("compare_item", {"item_nr": 1, "slot": "auto"}))
 ```
 
-Tool names: `build_overview`, `find_weak_spots`, `compare_item`, `slot_minimums`, `trade_filter`, `compare_bases`, `stat_value`, `craft_mods`, `suggest_passives`, `evaluate_passive`, `passive_respec`, `gem_options`, `gem_level`, and the plan tools `show_plan`, `add_plan_entry`, `update_plan_entry`, `recalculate_plan_entry` and `remove_plan_entry`. Their arguments and descriptions are in `src/poe2_assistant/tools.py` (`TOOLS`, in the function-calling format most model APIs accept), so you can also hand them to your own model.
+Tool names: `build_overview`, `find_weak_spots`, `compare_item`, `slot_minimums`, `trade_filter`, `compare_bases`, `stat_value`, `craft_mods`, `suggest_passives`, `evaluate_passive`, `passive_respec`, `gem_options`, `gem_level`, `look_up_mechanic`, `estimate_mechanic`, and the plan tools `show_plan`, `add_plan_entry`, `update_plan_entry`, `recalculate_plan_entry` and `remove_plan_entry`. Their arguments and descriptions are in `src/poe2_assistant/tools.py` (`TOOLS`, in the function-calling format most model APIs accept), so you can also hand them to your own model.
 
 Results often carry notes (`note`, `conditions`, `mechanics_not_calculated`, `assistant_assumption`, `skills_lost`, `please_check`). Pass them on with the numbers: they say where PoB's number and the game differ.
 
@@ -143,7 +143,7 @@ Results often carry notes (`note`, `conditions`, `mechanics_not_calculated`, `as
   - It flags passives that need Full Life, take damage from mana while mana runs short, or only work against rare and unique enemies.
 
   Pass these notes on with the number, and check other conditions in the configuration (enemy type, Full Life, Low Life). Evade chance in PoB is lower than in game when the configuration assumes a boss.
-- **Mechanics PoB does not calculate:** Ambush, Darkness, Stealth, Shades, Shadowcloak, Glory and Jagged Edge shards are listed in the overview under "not in this number". Bleed uptime is in the same position. Some skills and supports only have their drawback modelled. Give such effects as a range or suggest a test in game, and never call those nodes or gems worthless.
+- **Mechanics PoB does not calculate:** Ambush, Darkness, Stealth, Shades, Shadowcloak, Glory and Jagged Edge shards are listed in the overview under "not in this number". Bleed uptime is in the same position. Some skills and supports only have their drawback modelled. For the Shadow, use `look_up_mechanic` (how it works, what combines) and `estimate_mechanic` (a range in weapon hits, not DPS). Otherwise give such effects as a range or suggest a test in game, and never call those nodes or gems worthless.
 - **Charms:** their buffs only count while active. Resistance from a charm on capped resistance is only overcap, and the character sheet does not show it.
 - **Spirit:** supports on a skill that reserves Spirit raise its reservation. Check that the Spirit is there before suggesting one.
 - **PoB versions:** the release and the development branch (`setup.cmd -PobDev`) can calculate very different damage for the same build. Say which one the tool uses when numbers disagree with another planner. The installed PoB updates itself (`updater.py`, version in `pob/.version`), so numbers can change after an update without any change to the build.
@@ -155,6 +155,7 @@ Results often carry notes (`note`, `conditions`, `mechanics_not_calculated`, `as
 - Python 3.11+, standard library only, no new dependencies. Lua scripts in `src/poe2_assistant/lua/` run inside PoB without a window. `common.lua` holds shared code such as quests and conditions.
 - Whatever can be calculated is calculated in Lua or Python. The language model only phrases the answer. New facts for the model go into the condensed tool results in `tools.py` and, if needed, a rule in `agent.py`.
 - The browser UI is plain HTML, CSS and JavaScript in `src/poe2_assistant/web/` (no build step). Every visible text goes through `t()`, and its German translation goes into `i18n.js`.
+- Mechanics knowledge lives in `knowledge_data/`; the rules for entries and the check after a patch are in [docs/knowledge-base.md](docs/knowledge-base.md). Never add an entry from memory.
 - How to add a tool: [docs/adding-a-tool.md](docs/adding-a-tool.md).
 - Tests: `python\python.exe -m unittest discover -s tests`. They need neither PoB nor Ollama. Check Lua changes against a real build as well. For UI checks, start a second server with `--port 8767 --no-updates` and stop it afterwards. Do not stop or restart the user's server on 8766; tell them to run `restart.cmd`.
 - The running assistant updates itself from GitHub every 6 hours (`updater.py`). A clone with uncommitted changes, unpushed commits or on another branch is never updated. Start test servers with `--no-updates`, so they do not update Path of Building or the tool while you work.

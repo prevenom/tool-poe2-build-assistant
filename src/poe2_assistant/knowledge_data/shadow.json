@@ -1,0 +1,1513 @@
+{
+ "class": "Shadow",
+ "game_version": "1.0",
+ "checked_on": "2026-12-21",
+ "statuses": {
+  "documented": "follows from game data or the game's own text",
+  "tested": "measured in game",
+  "uncertain": "plausible, not proven"
+ },
+ "fingerprints": {
+  "base:Cinquedea": "afcd4ae1a434",
+  "base:Hexed Blade": "ce6558960ff0",
+  "base:Honed Dagger": "ce6558960ff0",
+  "base:Midnight Dirk": "5ab3572ccece",
+  "base:Obsidian Dagger": "5ab3572ccece",
+  "base:Ornate Knife": "9cdd5c9e4e0e",
+  "base:Ritual Dagger": "4a44ffe94283",
+  "base:Spectral Kris": "82bbc084e939",
+  "base:Storm Dagger": "90f8678d0a67",
+  "const:AssasinNecroticPoisonDurationOverrideMs": "2570901c7665",
+  "const:BaseBleedingDuration": "2c624232cdd2",
+  "const:BaseDarknessDecayDelayMs": "891937cb3350",
+  "const:BaseDarknessFromRemnants": "4e07408562be",
+  "const:BaseDarknessLossPerMinute": "983bd614bb5a",
+  "const:BaseMaximumDarkness": "624b60c58c9d",
+  "const:BaseMaximumNumberOfShadesLimit": "4e07408562be",
+  "const:BaseMoreDamagePerDarkness": "d4735e3a265e",
+  "const:BasePercentDamageDeflected": "d59eced1ded0",
+  "const:BasePoisonDuration": "4b227777d4dd",
+  "const:BaseShadeLifetimeMs": "8d284220975d",
+  "const:BleedingHitDamagePercentPerMinute": "e49ec846db75",
+  "const:DarkguardPhysicalDamageTakenPlus": "1bad6b8cf971",
+  "const:DarknessPerInflictedImpaleOnEngulfedInDarknessEnemies": "6b86b273ff34",
+  "const:ElectrifiedImpaleAoEDamagePercentage": "f3e360d89952",
+  "const:HighAlertOnStealthBrokenDuration": "2c624232cdd2",
+  "const:ImpaleMaximumStacks": "f5ca38f748a1",
+  "const:ImpalePercentage": "221764976efe",
+  "const:MaximumDarknessPerSecondFromImpale": "0f8eb4b72b6e",
+  "const:PoisonHitDamagePercentPerMinute": "15197cf7214b",
+  "const:PoisonImpaleAoEDamagePercentage": "44896b093657",
+  "const:SpectralImpaleAoEDamagePercentage": "b4af4e0d4039",
+  "const:StealthBlindedMonsterDetectionRadius": "e629fa6598d7",
+  "const:StealthMonsterDetectionRadius": "811786ad1ae7",
+  "const:StealthUniqueMonsterDetectionRadius": "2abaca4911e6",
+  "gem:Assassin's Mark": "005f9a426e9a",
+  "gem:Blade Vortex": "2e7a6ce2d559",
+  "gem:Blade of Night": "f8c9c18adc75",
+  "gem:Bloodstalker": "1554c1937768",
+  "gem:Chain Reaction": "c6f6ec2f9eca",
+  "gem:Cobra Lash": "ff968d9f4bd9",
+  "gem:Conceal": "eb3a03f89f28",
+  "gem:Dark Torture": "52e7501f3d68",
+  "gem:Detonate": "e4d0c7005f56",
+  "gem:Eclipse": "e519d3215f41",
+  "gem:Ethereal Knives": "ecc7f752d420",
+  "gem:Excision": "8eddbe09be30",
+  "gem:Grim Bargain": "65d0940663c2",
+  "gem:Impale": "3cbfa8ae304f",
+  "gem:Into The Shadows": "27923d9d647c",
+  "gem:Jagged Edge": "2e2e56e3c870",
+  "gem:Null Trap": "e87e9603efbd",
+  "gem:Shadow Assault": "7415c7841302",
+  "gem:Shadow Extraction": "284fb146a302",
+  "gem:Shroud": "e33fd95f2879",
+  "gem:Viper Strike": "f3125f227e4c",
+  "gem:Viper's Bite": "390b7baaca38",
+  "gem:Whirling Blades": "3f4df8ad5335",
+  "node:Building Toxins": "ee547f40f5eb",
+  "node:Crimson Assault": "d01b50d9dbff",
+  "node:Dark Fortune": "39f1dc17ab92",
+  "node:Deceptive Coin": "8cdebb0edb27",
+  "node:Devastating Devices": "e10d4c2a480e",
+  "node:Dissimulation": "21a451ebafda",
+  "node:Eldritch Battery": "4d88c00388b9",
+  "node:Expert Planning": "42154852e150",
+  "node:From the Shadows": "6ff52d10b9c5",
+  "node:Into the Shadows": "e524de0ee833",
+  "node:Lasting Anguish": "8ed5544b7380",
+  "node:Lethal Venom": "8ec01cd06274",
+  "node:Mind Over Matter": "c746942a6b18",
+  "node:Necrosectomy": "fa9ab45f5faa",
+  "node:Perfect Crime": "aa315a3f1c1d",
+  "node:Primal Protection": "73609a9c6d3a",
+  "node:Prospero's Blade": "8d85d857409a",
+  "node:Prospero's Pact": "ff5d17a05c39",
+  "node:Reaper's Touch": "1ef8bee9ac15",
+  "node:Shuriken ": "101cbe8a44ee",
+  "node:Silent Steps": "3205f9633829",
+  "node:Soul Collector": "7072c2207c03",
+  "node:Stacking Toxins": "31437a6d610b",
+  "node:Target: Maligaro's Workshop": "d1ebbdaf63e8",
+  "node:The Wild Cat": "5af6909cdeb5",
+  "node:Vivisection": "4b98d8fc7377",
+  "unique:Atsak's Sight": "d61dc09623bf",
+  "unique:Belmund's Bane": "d38268f16ac5",
+  "unique:Fidelio": "b184b4a71a8a",
+  "unique:Nightwalker": "344402839918",
+  "unique:Sorrowshroud": "9872677872dc",
+  "unique:Viper's Pledge": "8bfab65bfc8e",
+  "unique:Winter's Bite": "889f1ca28739"
+ },
+ "entries": [
+  {
+   "id": "darkness",
+   "title": "Darkness",
+   "aliases": [
+    "dunkelheit",
+    "maximum darkness",
+    "darkness effect"
+   ],
+   "effect": "A resource. An Ambushing attack spends all of it and deals more damage for every point spent.",
+   "formula": "more damage = Darkness spent x 2 % x (1 + increased amount consumed). Default maximum 30, so 60 % more at full. More maximum Darkness scales it without a cap in the text.",
+   "conditions": [
+    "Only the Ambushing attack that spends it benefits",
+    "Decays only after 30 s without gaining any, then 5 per second"
+   ],
+   "fed_by": [
+    "Fastest: Impales on an enemy Engulfed in Darkness, 1 each, up to 50 per second. Engulf with Blade of Night or Null Trap (they do not Impale), then Impale many times at once with Whirling Blades or Ethereal Knives",
+    "Dark Fortune: 3 per second",
+    "Grim Bargain (60 Spirit): 3 per second after a recent critical hit",
+    "Darkness Remnants from Engulfed explosions: 3 each",
+    "Conceal support: 10 on entering Stealth"
+   ],
+   "feeds": [
+    "Ambushing attacks",
+    "Whirling Blades: one more knife per point",
+    "Dark Torture: 30 per attack",
+    "Cloak of Darkness: Guard",
+    "Inner Rage: Rage",
+    "Eclipse: Glory from Darkness gained"
+   ],
+   "conflicts": [
+    "Rage and Darkness share their space: gaining one removes the other when there is no room"
+   ],
+   "pob": "no",
+   "pob_note": "PoB has no Darkness at all. It reads '+N to Maximum Darkness' only half and drops it.",
+   "status": "documented",
+   "open_questions": [
+    "Several 'increased amount consumed' sources are assumed to add up"
+   ],
+   "sources": [
+    "game data (via Path of Building): constants",
+    "poe2db.tw keyword pop-up Darkness"
+   ],
+   "anchors": [
+    "const:BaseMaximumDarkness",
+    "const:BaseMoreDamagePerDarkness",
+    "const:BaseDarknessDecayDelayMs",
+    "const:BaseDarknessLossPerMinute",
+    "const:MaximumDarknessPerSecondFromImpale",
+    "const:DarknessPerInflictedImpaleOnEngulfedInDarknessEnemies",
+    "node:Dark Fortune",
+    "gem:Grim Bargain",
+    "gem:Conceal"
+   ]
+  },
+  {
+   "id": "engulfed",
+   "title": "Engulfed in Darkness",
+   "aliases": [
+    "engulf",
+    "grasp of darkness",
+    "engulfed"
+   ],
+   "effect": "A debuff (6 s) that Blinds. Impaling the target gives you Darkness. When the target dies, is Immobilised, or the debuff is Consumed, it explodes and leaves a Darkness Remnant.",
+   "formula": "1 Darkness per Impale inflicted, up to 50 per second. A volley of 20 Impales on one Engulfed target gives 20 Darkness.",
+   "conditions": [
+    "Rare enemies: can be Consumed 1 more time before it is gone, Unique enemies 2 more times"
+   ],
+   "fed_by": [
+    "Blade of Night",
+    "Duplicity",
+    "Null Trap"
+   ],
+   "feeds": [
+    "Darkness",
+    "Blind",
+    "Shadow Extraction (consumes it for a Shade that backstabs)"
+   ],
+   "conflicts": [],
+   "pob": "no",
+   "pob_note": "Neither the debuff nor the Darkness from it exists in PoB.",
+   "status": "documented",
+   "open_questions": [
+    "Whether Impales inflicted above the Impale limit still give Darkness"
+   ],
+   "sources": [
+    "game data (via Path of Building)",
+    "poe2db.tw keyword pop-up Engulfed in Darkness"
+   ],
+   "anchors": [
+    "const:BaseDarknessFromRemnants",
+    "const:DarknessPerInflictedImpaleOnEngulfedInDarknessEnemies",
+    "gem:Blade of Night",
+    "gem:Null Trap",
+    "gem:Shadow Extraction"
+   ]
+  },
+  {
+   "id": "stealth",
+   "title": "Stealth",
+   "aliases": [
+    "schleichen",
+    "verstohlenheit",
+    "tarnung",
+    "break stealth"
+   ],
+   "effect": "Enemies lose track of you. Entered through skills only. It is the switch for Ambushing.",
+   "formula": "Detection radius: normal 4.5 m, Blinded 1.5 m, Unique 12 m.",
+   "conditions": [
+    "Dealing or taking Hit damage, using a skill, or being detected breaks it; Sprinting inside a detection range breaks it at once",
+    "Traps and Marks do not break it; armed Traps wait until it breaks",
+    "Skill cooldowns do NOT recover while in Stealth (Traps regain one use on entering)",
+    "You have no Presence while in Stealth, so auras and Presence effects stop",
+    "Nearby enemies are on High Alert for 8 s after"
+   ],
+   "fed_by": [
+    "Shroud (9 s)",
+    "Bloodstalker (9 s)",
+    "Duplicity",
+    "Into The Shadows (when Hit, 8 s)",
+    "Curtain Call from Fidelio (when a Mark activates)"
+   ],
+   "feeds": [
+    "Ambushing",
+    "Traps triggered together when it breaks",
+    "Conceal, Deatheater, Tailwind from Zerphi's Serape"
+   ],
+   "conflicts": [
+    "Presence effects and aura-like bonuses",
+    "Cooldown skills, because staying in Stealth stops their recovery"
+   ],
+   "pob": "part",
+   "pob_note": "PoB has a 'while in Stealth' checkbox for movement speed and mana regeneration. It knows nothing about entering, breaking or detection.",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "game data (via Path of Building): constants",
+    "poe2db.tw keyword pop-up Stealth"
+   ],
+   "anchors": [
+    "const:StealthMonsterDetectionRadius",
+    "const:StealthBlindedMonsterDetectionRadius",
+    "const:StealthUniqueMonsterDetectionRadius",
+    "const:HighAlertOnStealthBrokenDuration",
+    "gem:Shroud",
+    "gem:Bloodstalker"
+   ]
+  },
+  {
+   "id": "ambush",
+   "title": "Ambushing",
+   "aliases": [
+    "hinterhalt",
+    "ambush damage",
+    "ambushing hit",
+    "ambushing skills",
+    "ambush"
+   ],
+   "effect": "An attack used from Stealth that breaks it. Its Hits spend Darkness, make Shades copy it (melee only), and switch on every 'with Ambushing Skills' and 'Ambushing Hits' line, on dagger bases too.",
+   "formula": "Ambushing Hit = normal Hit x (1 + Darkness x 2 %) with the increased damage, crit chance and crit damage of 'with Ambushing Skills' added to the normal increases.",
+   "conditions": [
+    "One attack per time in Stealth, unless Eclipse or Dark Torture makes attacks count as from Stealth"
+   ],
+   "fed_by": [
+    "Stealth",
+    "Eclipse",
+    "Dark Torture",
+    "Detonate used from Stealth"
+   ],
+   "feeds": [
+    "Darkness spending",
+    "Shade copies",
+    "Poison through Atsak's Sight",
+    "Bleeding through Obsidian Dagger or Midnight Dirk",
+    "Corrupted Blood through Bloodletting or Ritual Dagger"
+   ],
+   "conflicts": [
+    "Fast sustained attacking without a way to count as from Stealth: then these lines work on a small part of the hits"
+   ],
+   "pob": "no",
+   "pob_note": "PoB reads lines such as '30% increased Damage with Ambushing Skills' only half and then ignores the whole line: they add 0 in PoB.",
+   "status": "documented",
+   "open_questions": [
+    "Whether attacks that 'count as from Stealth' through Dark Torture or Eclipse are Ambushing for every such line (the skill texts suggest it)"
+   ],
+   "sources": [
+    "game data (via Path of Building)",
+    "poe2db.tw keyword pop-up Ambushing"
+   ],
+   "anchors": [
+    "node:From the Shadows",
+    "node:Silent Steps",
+    "base:Ornate Knife",
+    "base:Midnight Dirk",
+    "base:Ritual Dagger"
+   ]
+  },
+  {
+   "id": "dark_torture",
+   "title": "Dark Torture",
+   "aliases": [
+    "ambush without stealth"
+   ],
+   "effect": "Support for melee attacks. Each supported attack spends 30 Darkness, if you have it, and counts as attacking from Stealth, without entering Stealth.",
+   "formula": "30 Darkness x 2 % x 0.7 = 42 % more damage per attack (before increases to the amount consumed).",
+   "conditions": [
+    "Melee attacks only (not Whirling Blades, Ethereal Knives or Blade Vortex)",
+    "Needs 30 Darkness for every attack"
+   ],
+   "fed_by": [
+    "Darkness, best from Impales on Engulfed targets"
+   ],
+   "feeds": [
+    "Ambushing on every attack, Shade copies, dagger base effects"
+   ],
+   "conflicts": [
+    "Cannot be paid by 3 to 6 Darkness per second alone: that is one attack every 5 to 10 s"
+   ],
+   "pob": "no",
+   "pob_note": "PoB does not calculate it.",
+   "status": "documented",
+   "open_questions": [
+    "The exact 'counts as Ambushing' scope is untested"
+   ],
+   "sources": [
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "gem:Dark Torture"
+   ]
+  },
+  {
+   "id": "eclipse",
+   "title": "Eclipse",
+   "aliases": [],
+   "effect": "Costs 100 Glory, which you build by gaining Darkness. While it lasts, every attack counts as used from Stealth and as spending your maximum Darkness, and your Shades do not expire.",
+   "formula": "Drain: none for 3 s, then about 7.3 per second at gem level 20, growing by 100 % each second. With 30 Darkness it lasts about 5 to 6 s; more maximum Darkness makes it longer and stronger.",
+   "conditions": [
+    "80 % less Darkness gained while active"
+   ],
+   "fed_by": [
+    "Darkness gained (100 needed at 100 % conversion)"
+   ],
+   "feeds": [
+    "Ambushing on every attack",
+    "Shades that stay"
+   ],
+   "conflicts": [
+    "Dark Torture is of no use during Eclipse"
+   ],
+   "pob": "no",
+   "pob_note": "PoB does not calculate it.",
+   "status": "documented",
+   "open_questions": [
+    "Whether 'counts as spending maximum Darkness' also feeds skills that use Darkness consumed"
+   ],
+   "sources": [
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "gem:Eclipse"
+   ]
+  },
+  {
+   "id": "shades",
+   "title": "Shades",
+   "aliases": [
+    "schatten",
+    "shade limit",
+    "shade",
+    "klone"
+   ],
+   "effect": "Clones that stand still, draw attacks, and copy your Ambushing melee attack if an enemy is in reach. Default limit 3, duration 6 s.",
+   "formula": "Ambushing melee attack = 1 + (Shades in reach) x (share of your damage they deal). At a full share, 3 Shades mean 4 times the attack.",
+   "conditions": [
+    "Only Ambushing MELEE attacks are copied: Viper Strike, Blade of Night, Shadow Assault, Shadow Extraction, Viper's Bite, Dagger Stab. NOT copied, because they are projectile skills: Whirling Blades, Ethereal Knives, Cobra Lash, Pestilent Volley. Blade Vortex is not melee either",
+    "Only Shades in reach of a target",
+    "The active weapon set decides their skills and limit"
+   ],
+   "fed_by": [
+    "Shroud, Bloodstalker, Duplicity, Into The Shadows",
+    "Shadow Assault and Shadow Extraction while attacking",
+    "Scapegoat when Hit",
+    "Shadowstep (Nightwalker)",
+    "Prospero's Due: one more per Power Charge"
+   ],
+   "feeds": [
+    "Copies of the attack",
+    "Perfect Crime: 20 % of Hit damage goes to the nearest Shade",
+    "Nightmare: 10 Glory each",
+    "No Mercy (coin): Poison magnitude per Shade"
+   ],
+   "conflicts": [
+    "Nightmare turns them into demons that no longer copy your skills"
+   ],
+   "pob": "no",
+   "pob_note": "PoB has no Shades. '+1 to Shade Limit' and 'increased damage with Shades' add 0.",
+   "status": "documented",
+   "open_questions": [
+    "The share of your damage a copy deals is not in the text. Only 'increased damage with Shades' is."
+   ],
+   "sources": [
+    "game data (via Path of Building): constants",
+    "poe2db.tw keyword pop-up Shade"
+   ],
+   "anchors": [
+    "const:BaseShadeLifetimeMs",
+    "const:BaseMaximumNumberOfShadesLimit",
+    "node:Perfect Crime",
+    "node:Deceptive Coin",
+    "node:Dissimulation",
+    "gem:Shadow Assault"
+   ]
+  },
+  {
+   "id": "impale",
+   "title": "Impale",
+   "aliases": [
+    "aufspiessen",
+    "aufspießen",
+    "impale magnitude",
+    "maximum impales"
+   ],
+   "effect": "A Hit that Impales stores part of its physical damage on the target. Later attack Hits each pull out one Impale and add its stored damage.",
+   "formula": "stored = physical damage of the Impaling Hit x 30 % x (1 + increased Impale Magnitude) x more multipliers. Up to 20 Impales per target; the strongest is pulled out first.",
+   "conditions": [
+    "Hits that can Impale cannot extract: you need one skill to apply and another to extract",
+    "The added damage cannot be scaled by the extracting Hit; crit and damage of the APPLYING Hit count",
+    "Attack Hits only"
+   ],
+   "fed_by": [
+    "Whirling Blades (200 % more magnitude)",
+    "Ethereal Knives (100 % more)",
+    "Bonespear Field, Shrapnel Trap",
+    "Impale support",
+    "Dreadfist (critical hits)"
+   ],
+   "feeds": [
+    "Every attack Hit of a second skill",
+    "Blade Vortex and Maligaro's Extraction (blades)",
+    "Jagged Edge (added physical damage)",
+    "Darkness on Engulfed targets",
+    "Festering Wounds on Poisoned targets"
+   ],
+   "conflicts": [
+    "The Impale support on your only attack: nothing is left to extract",
+    "Conversion to other damage: only physical damage is stored, unless an item says otherwise"
+   ],
+   "pob": "no",
+   "pob_note": "PoB's result is always 0: its calculation sets the Impale chance to 0 and still holds the old 10 % and 5 stacks, although its own game data say 30 % and 20.",
+   "status": "documented",
+   "open_questions": [
+    "Whether the crit multiplier of the Impaling Hit is stored (its damage 'before mitigation' suggests yes)"
+   ],
+   "sources": [
+    "game data (via Path of Building): constants",
+    "poe2db.tw keyword pop-up Impale"
+   ],
+   "anchors": [
+    "const:ImpalePercentage",
+    "const:ImpaleMaximumStacks",
+    "gem:Whirling Blades",
+    "gem:Ethereal Knives",
+    "gem:Impale",
+    "node:Vivisection",
+    "node:Shuriken "
+   ]
+  },
+  {
+   "id": "extraction",
+   "title": "Extracting additional Impales",
+   "aliases": [
+    "surpassing extraction",
+    "excision",
+    "cinquedea",
+    "additional impale"
+   ],
+   "effect": "Lines like '25% Surpassing chance to extract an additional Impale' add up and may pass 100 %. Each extra Impale adds its full stored damage.",
+   "formula": "Impales per Hit = 1 + sum of all chances (100 % = one more). Blade Vortex and Maligaro's Extraction deal 100 % more blade damage per extra Impale, so each blade doubles with +1 and triples with +2. The total grows less, because more Impales are used up: about +60 to 80 % for +1 with Whirling Blades (estimate_mechanic).",
+   "conditions": [
+    "Uses up Impales faster: the applying skill must keep up"
+   ],
+   "fed_by": [
+    "Excision support (+1)",
+    "Cinquedea base (+1)",
+    "Shuriken, Lasting Anguish (25 % each)",
+    "small passives (15 % each)",
+    "coins (12 to 25 %)"
+   ],
+   "feeds": [
+    "Blade Vortex",
+    "Maligaro's Extraction",
+    "Jagged Edge shards"
+   ],
+   "conflicts": [
+    "Few Impales on the target"
+   ],
+   "pob": "no",
+   "pob_note": "Read half, then ignored: 0 in PoB.",
+   "status": "documented",
+   "open_questions": [
+    "Whether Excision may support Blade Vortex (it needs an attack that Hits; check in game)"
+   ],
+   "sources": [
+    "game data (via Path of Building)",
+    "poe2db.tw keyword pop-up Surpassing Chance"
+   ],
+   "anchors": [
+    "gem:Excision",
+    "base:Cinquedea",
+    "node:Shuriken ",
+    "node:Lasting Anguish",
+    "gem:Blade Vortex"
+   ]
+  },
+  {
+   "id": "impale_types",
+   "title": "Spectral and Electrified Impales",
+   "aliases": [
+    "spectral",
+    "electrified",
+    "spectral impale",
+    "electrified impale"
+   ],
+   "effect": "Like Impale, but the stored damage comes out as chaos or lightning damage and also explodes around the target.",
+   "formula": "Explosion in 1.5 m: Spectral 60 % of the stored damage, Electrified 40 % (can Electrocute). Blades made from them gain 50 % of damage as chaos or lightning.",
+   "conditions": [
+    "The stored amount still comes from physical damage"
+   ],
+   "fed_by": [
+    "Target: Maligaro's Workshop (all Impales Spectral)",
+    "Ethereal Knives from Stealth",
+    "Charged Dirk, Storm Dagger, Electrocution Trap (Electrified)"
+   ],
+   "feeds": [
+    "Neurotoxin through Maligaro's Workshop",
+    "Blade Vortex, Maligaro's Extraction",
+    "Clear, through the explosions"
+   ],
+   "conflicts": [
+    "Pure physical scaling on the extraction (armour break, Bleeding from it)"
+   ],
+   "pob": "no",
+   "pob_note": "PoB does not calculate them.",
+   "status": "documented",
+   "open_questions": [
+    "Which type wins if an Impale would be both Spectral and Electrified"
+   ],
+   "sources": [
+    "game data (via Path of Building): constants",
+    "poe2db.tw keyword pop-up Spectral Impale, Electrified Impale"
+   ],
+   "anchors": [
+    "const:SpectralImpaleAoEDamagePercentage",
+    "const:ElectrifiedImpaleAoEDamagePercentage",
+    "node:Target: Maligaro's Workshop",
+    "base:Storm Dagger"
+   ]
+  },
+  {
+   "id": "blade_vortex",
+   "title": "Blade Vortex",
+   "aliases": [
+    "klingenwirbel"
+   ],
+   "effect": "Channel to turn Impales on targets within 6 m into blades that orbit you and keep Hitting after you stop.",
+   "formula": "Each blade deals 21 % of weapon damage, turns 540 degrees per second (about 1.5 Hits per second on a target) and lasts 8 Hits on a boss. One blade per attack time at 100 % more attack speed. x2 with one extra Impale per blade, x3 with two.",
+   "conditions": [
+    "Needs another skill that Impales",
+    "Blades never Impale or extract",
+    "50 blades at most"
+   ],
+   "fed_by": [
+    "Whirling Blades or Ethereal Knives",
+    "Extra extraction",
+    "Attack speed (makes blades faster)"
+   ],
+   "feeds": [
+    "Area damage that goes on while you do other things",
+    "Poison: blades from Poisoned targets Poison with 500 % more magnitude"
+   ],
+   "conflicts": [
+    "The Impale support on it",
+    "No Impales: no blades"
+   ],
+   "pob": "part",
+   "pob_note": "PoB knows a single blade at best, not how many you keep or the bonus for extra Impales.",
+   "status": "documented",
+   "open_questions": [
+    "Hits per turn on one target are inferred from the turning speed"
+   ],
+   "sources": [
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "gem:Blade Vortex"
+   ]
+  },
+  {
+   "id": "whirling_blades",
+   "title": "Whirling Blades",
+   "aliases": [
+    "wirbelnde klingen"
+   ],
+   "effect": "Throws 20 knives in a spiral that Impale with 200 % more magnitude; when Ambushing one more per Darkness spent.",
+   "formula": "Per knife 87 % of weapon damage and 78 % of a weapon Hit stored as Impale (0.87 x 30 % x 3). Dual wielding: 35 % more knives (27).",
+   "conditions": [
+    "How many knives reach one target depends on size and distance",
+    "A target holds 20 Impales by default: extra knives beyond that only deal their Hit"
+   ],
+   "fed_by": [
+    "Darkness",
+    "Dual wielding",
+    "Maximum Impales"
+   ],
+   "feeds": [
+    "Impale",
+    "Darkness, on Engulfed targets"
+   ],
+   "conflicts": [
+    "Cannot extract its own Impales",
+    "It is a projectile skill, not melee: Shades do not copy it, Dark Torture cannot support it, Jagged Edge does not help it"
+   ],
+   "pob": "part",
+   "pob_note": "PoB counts one knife per use and no Impale.",
+   "status": "documented",
+   "open_questions": [
+    "Knives that reach one target"
+   ],
+   "sources": [
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "gem:Whirling Blades"
+   ]
+  },
+  {
+   "id": "jagged_edge",
+   "title": "Jagged Edge",
+   "aliases": [],
+   "effect": "Every extracted Impale coats your melee weapons with a shard that adds base physical damage to melee Hits.",
+   "formula": "3 to 4 added physical per shard at gem level 20, up to 21 shards for 8 s = 63 to 84 added damage. Added base damage is multiplied by the skill and all increases.",
+   "conditions": [
+    "Reserves 30 Spirit",
+    "Melee Hits only: not knives, not traps"
+   ],
+   "fed_by": [
+    "Impale extraction"
+   ],
+   "feeds": [
+    "Melee attacks, their Poison, Bleeding and Impales"
+   ],
+   "conflicts": [
+    "Projectile-only setups"
+   ],
+   "pob": "no",
+   "pob_note": "PoB does not add the shards.",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "gem:Jagged Edge"
+   ]
+  },
+  {
+   "id": "poison",
+   "title": "Poison",
+   "aliases": [
+    "gift",
+    "poison magnitude"
+   ],
+   "effect": "Chaos damage over time from the physical and chaos damage of a Hit.",
+   "formula": "per second = 20 % of the Hit's physical + chaos damage x magnitude, for 4 s: 80 % of the Hit in total. One Poison per target by default; only the strongest deals damage.",
+   "conditions": [
+    "Needs a source of Poison chance",
+    "Magnitude ignores damage taken by armour; penetration does not help",
+    "Ignores Energy Shield"
+   ],
+   "fed_by": [
+    "Viper Strike (always, 120 % more magnitude)",
+    "Atsak's Sight (Ambushing Hits)"
+   ],
+   "feeds": [
+    "Necrotic Poison",
+    "Festering Wounds"
+   ],
+   "conflicts": [
+    "Fast weak Hits: only the strongest counts, so one big Hit is better"
+   ],
+   "pob": "yes",
+   "pob_note": "PoB calculates normal Poison.",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "game data (via Path of Building): constants",
+    "poe2db.tw keyword pop-up Poison"
+   ],
+   "anchors": [
+    "const:PoisonHitDamagePercentPerMinute",
+    "const:BasePoisonDuration",
+    "gem:Viper Strike"
+   ]
+  },
+  {
+   "id": "necrotic_poison",
+   "title": "Necrotic Poison",
+   "aliases": [
+    "nekrotisches gift",
+    "nekrotisch"
+   ],
+   "effect": "Poison without a stack limit: every one deals damage at the same time. It cannot be Spread.",
+   "formula": "Total = sum of all Necrotic Poisons on the target, on top of the normal Poison.",
+   "conditions": [
+    "Only one from gas clouds at a time"
+   ],
+   "fed_by": [
+    "Viper's Bite (turns all normal Poisons and refreshes them)",
+    "Cobra Lash",
+    "Lethal Venom",
+    "Pestilent Volley, Acidic Concoction, Plague Bearer"
+   ],
+   "feeds": [
+    "Necrosectomy: 15 % Impale magnitude each, up to 45 %",
+    "Instilled Venom: Withered",
+    "Infused Edge: mana"
+   ],
+   "conflicts": [],
+   "pob": "part",
+   "pob_note": "PoB treats it as normal Poison with the normal limit, so stacked Necrotic Poison is missing.",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "poe2db.tw keyword pop-up Necrotic Poison",
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "gem:Viper's Bite",
+    "gem:Cobra Lash",
+    "node:Necrosectomy"
+   ]
+  },
+  {
+   "id": "lethal_venom",
+   "title": "Lethal Venom",
+   "aliases": [
+    "tödliches gift"
+   ],
+   "effect": "Your Poisons deal damage 30 % faster, and each normal Poison that runs out has a 50 % chance to come back as a Necrotic Poison for 16 s.",
+   "formula": "Kept up on a boss: 0.5 x 16 s / (4 s / 1.3) = 2.6 Necrotic Poisons on average, plus the normal one. Shorter Poison duration means MORE of them, longer duration fewer.",
+   "conditions": [
+    "The normal Poison must run out to get the chance",
+    "Takes about 16 s to build up"
+   ],
+   "fed_by": [
+    "Poison that is reapplied at once",
+    "Shorter Poison duration, faster damage"
+   ],
+   "feeds": [
+    "Necrotic Poison"
+   ],
+   "conflicts": [
+    "'+1 Poison at the same time' (Stacking Toxins, Building Toxins): you cannot apply a second normal Poison, so the extra Poison is lost. Stacking Toxins then only leaves its 20 % reduced magnitude; Building Toxins' 20 % reduced duration even helps Lethal Venom",
+    "Longer Poison duration",
+    "Viper's Bite or Cobra Lash turn the Poison before it runs out, so it does not roll: choose one way"
+   ],
+   "pob": "no",
+   "pob_note": "PoB does not understand the 50 % and limit lines.",
+   "status": "documented",
+   "open_questions": [
+    "Whether a Poison turned Necrotic by a skill counts as running out"
+   ],
+   "sources": [
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "node:Lethal Venom",
+    "const:AssasinNecroticPoisonDurationOverrideMs",
+    "node:Building Toxins",
+    "node:Stacking Toxins"
+   ]
+  },
+  {
+   "id": "festering_wounds",
+   "title": "Festering Wounds",
+   "aliases": [
+    "impale and poison",
+    "impale + poison"
+   ],
+   "effect": "Extracting an Impale from a Poisoned target makes the Poison erupt: damage around it and a debuff that strengthens Poison.",
+   "formula": "Explosion 20 % of the stored damage in 1.5 m. Debuff: 2 % increased effect of Poison per stack, up to 20 stacks = 40 %, for 8 s.",
+   "conditions": [
+    "Needs both Poison and Impale on the target"
+   ],
+   "fed_by": [
+    "Impale",
+    "Poison"
+   ],
+   "feeds": [
+    "All Poison on the target"
+   ],
+   "conflicts": [],
+   "pob": "no",
+   "pob_note": "PoB does not calculate it.",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "game data (via Path of Building): constants",
+    "poe2db.tw keyword pop-up Impale",
+    "poe2db.tw version history of Festering Wounds"
+   ],
+   "anchors": [
+    "const:PoisonImpaleAoEDamagePercentage"
+   ]
+  },
+  {
+   "id": "bleeding",
+   "title": "Bleeding",
+   "aliases": [
+    "bluten",
+    "blutung",
+    "bleed",
+    "aggravated"
+   ],
+   "effect": "Physical damage over time from the physical part of a Hit.",
+   "formula": "per second = 30 % of the Hit's physical damage x magnitude, for 8 s: 240 % of the Hit in total, 480 % if the target moves or the Bleeding is Aggravated. One Bleeding per target by default.",
+   "conditions": [
+    "Needs a source of Bleeding chance",
+    "Armour does not reduce the magnitude"
+   ],
+   "fed_by": [
+    "Obsidian Dagger, Midnight Dirk (Ambushing Hits)",
+    "Bleed supports, Viper's Pledge (50 %)"
+   ],
+   "feeds": [
+    "Haemocrystals, Hobble"
+   ],
+   "conflicts": [
+    "Attacking often from a weapon that only Bleeds when Ambushing"
+   ],
+   "pob": "part",
+   "pob_note": "PoB calculates Bleeding when it knows the chance. 'Ambushing Hits inflict Bleeding' on a dagger base is not understood, so it shows 0 there.",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "game data (via Path of Building): constants",
+    "poe2db.tw keyword pop-up Bleeding"
+   ],
+   "anchors": [
+    "const:BleedingHitDamagePercentPerMinute",
+    "const:BaseBleedingDuration",
+    "base:Midnight Dirk",
+    "base:Obsidian Dagger"
+   ]
+  },
+  {
+   "id": "crimson_assault",
+   "title": "Crimson Assault",
+   "aliases": [],
+   "effect": "Keystone: your Bleeding is always Aggravated and has 50 % more magnitude, but lasts only 1 s at base.",
+   "formula": "30 % x 2 x 1.5 = 90 % of the Hit per second for 1 s. Normal Aggravated Bleeding: 60 % per second for 8 s = 480 %.",
+   "conditions": [
+    "Good only if you Hit hard at least every second"
+   ],
+   "fed_by": [
+    "Fast strong Hits with Bleeding chance"
+   ],
+   "feeds": [],
+   "conflicts": [
+    "One big Ambushing Hit every few seconds: it loses most of the Bleeding",
+    "Sources that already Aggravate"
+   ],
+   "pob": "yes",
+   "pob_note": "",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "node:Crimson Assault"
+   ]
+  },
+  {
+   "id": "crit",
+   "title": "Critical hits",
+   "aliases": [
+    "kritisch",
+    "krit",
+    "crit chance",
+    "critical damage bonus"
+   ],
+   "effect": "Daggers have by far the highest base crit chance (15 to 17.5 %; claws 5 %), so increased crit chance is worth about three times as much on them.",
+   "formula": "chance = base x (1 + increased). Critical Hit deals +100 % damage by default. Average = 1 + chance x bonus.",
+   "conditions": [
+    "Bonuses against Low Life, Blinded, High Alert or Unique enemies only count in that state"
+   ],
+   "fed_by": [
+    "Dagger bases",
+    "Ambush crit chance (Sorrowshroud, Seske's Spoon)",
+    "Critical Weakness (Assassin's Mark: 10 stacks, +1 % total chance each)"
+   ],
+   "feeds": [
+    "Grim Bargain's Darkness",
+    "Impale stored damage",
+    "Poison and Bleeding size"
+   ],
+   "conflicts": [
+    "Near 100 % chance: put more into crit damage instead"
+   ],
+   "pob": "yes",
+   "pob_note": "General crit is right. 'with Ambushing Skills' lines are ignored.",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "game data (via Path of Building)",
+    "poe2db.tw keyword pop-up Critical Hit, Critical Weakness"
+   ],
+   "anchors": [
+    "base:Hexed Blade",
+    "base:Honed Dagger",
+    "gem:Assassin's Mark"
+   ]
+  },
+  {
+   "id": "dagger_bases",
+   "title": "Choosing a dagger base",
+   "aliases": [
+    "dolch",
+    "dagger",
+    "claw",
+    "klaue",
+    "weapon base",
+    "waffe"
+   ],
+   "effect": "The base line decides the engine. Best general numbers: Honed Dagger (fast, 1.9), Ornate Knife (highest physical, but slow 1.6). Special lines: Ornate Knife lucky Ambushing Hits; Cinquedea +1 Impale; Storm Dagger Electrified Impales; Spectral Kris +5-7 Darkness; Midnight Dirk Bleeding on Ambush, 17 % crit; Hexed Blade 17.5 % crit; Plate Piercer breaks armour on Ambush.",
+   "formula": "Lucky damage takes the better of two rolls: with 17-68 physical the average goes from 42.5 to 51 (+20 %).",
+   "conditions": [
+    "Claws have no Stealth or Impale lines and 5 % crit"
+   ],
+   "fed_by": [],
+   "feeds": [
+    "Impale",
+    "Ambushing",
+    "Darkness"
+   ],
+   "conflicts": [
+    "Ambush bases in a build that rarely Ambushes"
+   ],
+   "pob": "part",
+   "pob_note": "PoB counts damage, speed and crit. Most special lines above add 0.",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "base:Honed Dagger",
+    "base:Ornate Knife",
+    "base:Cinquedea",
+    "base:Spectral Kris",
+    "base:Storm Dagger"
+   ]
+  },
+  {
+   "id": "dagger_mods",
+   "title": "Dagger modifiers",
+   "aliases": [
+    "dolch mods",
+    "affix",
+    "+1 shade limit",
+    "weapon mods"
+   ],
+   "effect": "Special suffixes on daggers: +1 to Shade Limit, up to +10 Maximum Darkness, up to 45 % increased Magnitude of Damaging Ailments. Otherwise added and increased physical damage, crit, attack speed, Melee skill levels.",
+   "formula": "+10 Maximum Darkness = up to 20 % more damage on a full Ambush.",
+   "conditions": [
+    "Poison, Bleeding and Impale come from physical damage: elemental damage on the weapon feeds none of them (chaos feeds Poison)"
+   ],
+   "fed_by": [],
+   "feeds": [
+    "Darkness",
+    "Shades"
+   ],
+   "conflicts": [
+    "Elemental damage on an Impale, Poison or Bleeding build"
+   ],
+   "pob": "part",
+   "pob_note": "Shade Limit and Darkness add 0 in PoB.",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "game data (via Path of Building)"
+   ],
+   "anchors": []
+  },
+  {
+   "id": "deflect",
+   "title": "Deflect",
+   "aliases": [
+    "ablenken",
+    "deflection"
+   ],
+   "effect": "A Deflected Hit deals 40 % less damage. The chance depends on Deflection Rating against the enemy's accuracy.",
+   "formula": "chance to be missed by Deflect = accuracy / (accuracy + rating x 0.12) x 150 - 50; cap 95 %.",
+   "conditions": [
+    "Does not work while Heavily Stunned"
+   ],
+   "fed_by": [
+    "'Gain Deflection Rating equal to X% of Evasion Rating' (passives, coins)",
+    "Evasion Rating"
+   ],
+   "feeds": [
+    "Mending Deflection (recoup)",
+    "Into the Shadows"
+   ],
+   "conflicts": [
+    "Iron Reflexes (turns Evasion into Armour)"
+   ],
+   "pob": "yes",
+   "pob_note": "PoB calculates Deflect, but not '100 % while in Stealth' from Into the Shadows.",
+   "status": "documented",
+   "open_questions": [
+    "The formula is PoB's; the game shows the result on the character sheet"
+   ],
+   "sources": [
+    "game data (via Path of Building)",
+    "poe2db.tw keyword pop-up Deflect"
+   ],
+   "anchors": [
+    "const:BasePercentDamageDeflected",
+    "node:The Wild Cat"
+   ]
+  },
+  {
+   "id": "into_the_shadows",
+   "title": "Into the Shadows",
+   "aliases": [],
+   "effect": "When you are Hit you enter Stealth, leave a Shade, and cannot be detected for 2 s. In Stealth you Deflect all Hits, and Deflected Hits do not break Stealth.",
+   "formula": "While in Stealth every Hit deals 40 % less. Trigger at most every 8 s. Gives one free Ambush each time.",
+   "conditions": [
+    "The Hit that triggers it is taken in full (minus normal defences)"
+   ],
+   "fed_by": [
+    "Being Hit"
+   ],
+   "feeds": [
+    "Stealth, a Shade, an Ambush"
+   ],
+   "conflicts": [
+    "Builds that want to stay in the open with Presence effects"
+   ],
+   "pob": "no",
+   "pob_note": "PoB shows 0: it only knows that a skill is granted.",
+   "status": "documented",
+   "open_questions": [
+    "Whether the 8 s recover while you stay in Stealth (cooldowns normally do not)"
+   ],
+   "sources": [
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "node:Into the Shadows",
+    "gem:Into The Shadows"
+   ]
+  },
+  {
+   "id": "defence",
+   "title": "Shadow defences",
+   "aliases": [
+    "verteidigung",
+    "überleben",
+    "defense",
+    "energy shield",
+    "evasion",
+    "shadowcloak"
+   ],
+   "effect": "Layers that fit the class: Evasion (avoid), Deflect (40 % less), Energy Shield, Shades as decoys, Perfect Crime (20 % of Hit damage to a Shade), Blind (20 % less enemy accuracy), Shadowcloak (1 less physical damage per stack, used up).",
+   "formula": "Layers multiply: with 60 % evade and 80 % Deflect the average Hit is 0.4 x (1 - 0.8 x 0.4) = 27 %.",
+   "conditions": [
+    "Bleeding and Poison ignore Energy Shield; chaos damage removes twice as much of it",
+    "Evasion does nothing for the Hits that land: life or Energy Shield must survive the largest single Hit"
+   ],
+   "fed_by": [
+    "Evasion and Energy Shield gear",
+    "Shade sources"
+   ],
+   "feeds": [],
+   "conflicts": [
+    "Chaos Inoculation with life-based recovery or life coins"
+   ],
+   "pob": "part",
+   "pob_note": "Evasion, Deflect and Energy Shield: yes. Shades, Perfect Crime and Shadowcloak: no.",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "game data (via Path of Building)",
+    "poe2db.tw keyword pop-up Energy Shield, Shadowcloak"
+   ],
+   "anchors": [
+    "node:Perfect Crime",
+    "const:DarkguardPhysicalDamageTakenPlus"
+   ]
+  },
+  {
+   "id": "traps",
+   "title": "Traps and Hazards",
+   "aliases": [
+    "fallen",
+    "trap",
+    "hazard",
+    "detonate",
+    "detonator"
+   ],
+   "effect": "Traps are Hazards with cooldown uses. They wait while you are in Stealth and go off in order when it breaks; entering Stealth gives one use back. Limit 5.",
+   "formula": "Detonate from Stealth: every detonation counts as Ambushing and gains the Darkness bonus. Chain Reaction: 25 % less, then 10 % more per earlier Trap. Over a whole chain it only pays from about 7 Traps on; with the default limit of 5 it LOSES about 8 to 10 % in total.",
+   "conditions": [
+    "Trap damage does not come from your dagger in every case: read the skill's own damage",
+    "Order matters for Prospero's Pact, Devastating Devices, Careful Planning"
+   ],
+   "fed_by": [
+    "Expert Planning (+1 use, 30 % cooldown recovery)",
+    "Engineering Enigma (+1 use)",
+    "Stealth"
+   ],
+   "feeds": [
+    "Immobilise: Freezing Trap, Electrocution Trap, Concussive Trap",
+    "Null Trap: Engulfed",
+    "Assassin's Mark through Immobilise"
+   ],
+   "conflicts": [
+    "Attack-only bonuses such as Rage or Jagged Edge"
+   ],
+   "pob": "part",
+   "pob_note": "PoB calculates a single Trap. Order bonuses, waiting in Stealth and Detonate with Darkness are missing.",
+   "status": "documented",
+   "open_questions": [
+    "Darkness bonus: whether every Trap gets it in full"
+   ],
+   "sources": [
+    "game data (via Path of Building)",
+    "poe2db.tw keyword pop-up Trap"
+   ],
+   "anchors": [
+    "gem:Detonate",
+    "gem:Chain Reaction",
+    "node:Prospero's Pact",
+    "node:Devastating Devices",
+    "node:Expert Planning"
+   ]
+  },
+  {
+   "id": "neurotoxin",
+   "title": "Neurotoxin",
+   "aliases": [
+    "nervengift",
+    "maligaro"
+   ],
+   "effect": "Chaos area damage from extracting Impales builds up Neurotoxin (Infiltrator: Target: Maligaro's Workshop). At 100 % the target cannot act for 5 s and takes 20 % increased chaos damage.",
+   "formula": "1 % for every 5 % of the target's Ailment Threshold dealt as chaos damage: 100 % needs five times the threshold.",
+   "conditions": [
+    "Then immune for 12 s",
+    "Lost after 8 s without more"
+   ],
+   "fed_by": [
+    "Spectral Impales"
+   ],
+   "feeds": [
+    "Assassin's Mark, Engulfed explosions and other effects on Immobilising"
+   ],
+   "conflicts": [],
+   "pob": "no",
+   "pob_note": "",
+   "status": "documented",
+   "open_questions": [
+    "That Neurotoxin counts as Immobilising for other effects follows from its wording"
+   ],
+   "sources": [
+    "poe2db.tw page Neurotoxin",
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "node:Target: Maligaro's Workshop"
+   ]
+  },
+  {
+   "id": "reapers_touch",
+   "title": "Reaper's Touch",
+   "aliases": [
+    "killstreak",
+    "soul collector",
+    "culling"
+   ],
+   "effect": "Assassin: 15 % more damage against Rare and Unique enemies, and stacks from Rare or Unique kills that instantly Cull Normal and Magic enemies.",
+   "formula": "1 stack per Power (Rare 5, Unique 20), up to 100, lost after 10 s without gaining.",
+   "conditions": [
+    "The 15 % is the only part that helps on a boss"
+   ],
+   "fed_by": [
+    "Rare and Unique kills",
+    "Killstreak 60 (Soul Collector): 20 stacks"
+   ],
+   "feeds": [],
+   "conflicts": [],
+   "pob": "part",
+   "pob_note": "PoB counts the 15 %; the stacks are missing.",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "poe2db.tw page Reaper's Touch",
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "node:Reaper's Touch",
+    "node:Soul Collector"
+   ]
+  },
+  {
+   "id": "coins",
+   "title": "Prospero's Coins",
+   "aliases": [
+    "coin",
+    "münze",
+    "prospero",
+    "soul contracts",
+    "prospero's blade"
+   ],
+   "effect": "Assassin notable Prospero's Blade: equip two coins from Unique bosses. Each has a prefix (e.g. 16-25 % Impale magnitude, +4-7 Darkness, +3-4 maximum Impales) and a named effect (e.g. +1 Shade Limit; 8-10 % Poison magnitude per Shade; 40-50 % Critical Weakness magnitude).",
+   "formula": "",
+   "conditions": [
+    "Coins are random: judge this notable by the coins you own"
+   ],
+   "fed_by": [
+    "Unique boss kills"
+   ],
+   "feeds": [
+    "Whatever the coin says"
+   ],
+   "conflicts": [
+    "Overwhelming Toxicity (+1 Poison) with Lethal Venom"
+   ],
+   "pob": "part",
+   "pob_note": "Depends on the line.",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "game data (via Path of Building): coin modifiers"
+   ],
+   "anchors": [
+    "node:Prospero's Blade"
+   ]
+  },
+  {
+   "id": "grim_bargain",
+   "title": "Grim Bargain",
+   "aliases": [],
+   "effect": "Persistent, 60 Spirit: 3 Darkness per second after a recent critical hit, and Darkness counts as 22 % more when consumed (gem level 20).",
+   "formula": "Full Ambush at 30 Darkness: 60 % becomes 73 % more. With Dark Fortune 6 Darkness per second: full again in 5 s.",
+   "conditions": [
+    "60 Spirit is most of what the campaign gives"
+   ],
+   "fed_by": [
+    "Critical hits"
+   ],
+   "feeds": [
+    "Darkness"
+   ],
+   "conflicts": [
+    "Jagged Edge and Plague Bearer (30 each) compete for the same Spirit"
+   ],
+   "pob": "no",
+   "pob_note": "",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "gem:Grim Bargain"
+   ]
+  },
+  {
+   "id": "cooldowns",
+   "title": "Cooldowns, Second Wind and Stealth",
+   "aliases": [
+    "second wind",
+    "abklingzeit",
+    "cooldown recovery",
+    "expert planning"
+   ],
+   "effect": "Shroud and Bloodstalker (9 s) decide how often you Ambush. Both reset on a kill if no use is left and you are not in Stealth.",
+   "formula": "time = cooldown / (1 + increased cooldown recovery). Expert Planning: +1 use and 30 %: 9 s becomes 6.9 s.",
+   "conditions": [
+    "Against a boss alone there are no kills, so no reset: use another Darkness and Ambush source there",
+    "No recovery while in Stealth"
+   ],
+   "fed_by": [
+    "Expert Planning",
+    "Cooldown recovery on passives and coins"
+   ],
+   "feeds": [
+    "Stealth",
+    "Traps"
+   ],
+   "conflicts": [
+    "Second Wind adds uses but its drawback is slower recovery: good for bursts, bad for steady use"
+   ],
+   "pob": "part",
+   "pob_note": "For Second Wind PoB only calculates the drawback, so it always looks bad there.",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "node:Expert Planning",
+    "gem:Shroud",
+    "gem:Bloodstalker"
+   ]
+  },
+  {
+   "id": "mana_before_life",
+   "title": "Mana before life",
+   "aliases": [
+    "mana vor leben",
+    "mind over matter",
+    "eldritch battery",
+    "mom"
+   ],
+   "effect": "Part or all of the damage is taken from mana first.",
+   "formula": "Extra pool = mana that is really there when you are Hit. Mind Over Matter: 100 %, but 50 % less mana recovery.",
+   "conditions": [
+    "If attacks keep mana near zero there is no extra pool"
+   ],
+   "fed_by": [
+    "Mana, mana regeneration, leech"
+   ],
+   "feeds": [],
+   "conflicts": [
+    "High attack costs, Eldritch Battery (doubles costs)",
+    "Skills that need the same mana"
+   ],
+   "pob": "part",
+   "pob_note": "PoB counts the full mana as pool. It does not look at whether your attacks empty it.",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "node:Mind Over Matter",
+    "node:Eldritch Battery"
+   ]
+  },
+  {
+   "id": "charms_flasks",
+   "title": "Charms and flasks",
+   "aliases": [
+    "charm",
+    "flask",
+    "amulett",
+    "fläschchen"
+   ],
+   "effect": "Charms trigger by themselves when their condition is met. Their effect only counts while active.",
+   "formula": "share of time = duration x uses / time between fights. Charges on kill = half the monster's Power.",
+   "conditions": [
+    "Up to 3 charm slots",
+    "No kills on a boss: charges run out"
+   ],
+   "fed_by": [
+    "Kills",
+    "Charge regeneration on passives"
+   ],
+   "feeds": [],
+   "conflicts": [
+    "Counting a charm's bonus as permanent"
+   ],
+   "pob": "part",
+   "pob_note": "PoB counts a charm as active when it is ticked, as if it were permanent.",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "poe2db.tw keyword pop-up Charm",
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "node:Primal Protection"
+   ]
+  },
+  {
+   "id": "uniques",
+   "title": "Uniques that change how a Shadow plays",
+   "aliases": [
+    "unique",
+    "uniques",
+    "einzigartig",
+    "unikate"
+   ],
+   "effect": "Atsak's Sight: Ambushing Hits always Poison. Belmund's Bane: Hits Impale 5 times, one more Chain. Sorrowshroud: Shades last forever and, without a helmet, cannot be damaged. Fidelio: Stealth and a Shade when a Mark activates. Viper's Pledge: Ambush Corrupted Blood, 50 % Bleeding, dagger projectiles Chain from Bleeding targets. Winter's Bite: Impales with cold damage on Frozen targets. Nightwalker: Shadowstep leaves Shades. Dreadfist: critical hits Impale. Zerphi's Serape: Tailwind on Stealth.",
+   "formula": "",
+   "conditions": [
+    "Sorrowshroud's protection and Fidelio or Atsak's Sight exclude each other: it needs an empty helmet slot",
+    "Dreadfist or Belmund's Bane on all attacks: Hits that can Impale cannot extract"
+   ],
+   "fed_by": [],
+   "feeds": [
+    "Shades",
+    "Impale",
+    "Poison",
+    "Stealth"
+   ],
+   "conflicts": [
+    "Sorrowshroud with any helmet (for its immunity)",
+    "Belmund's Bane as the weapon that should extract"
+   ],
+   "pob": "no",
+   "pob_note": "Nearly all of these lines are unknown to PoB: compare them by mechanic, not by PoB's number.",
+   "status": "documented",
+   "open_questions": [
+    "How Belmund's Bane works together with skills that extract (Blade Vortex cannot Impale by its own text)"
+   ],
+   "sources": [
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "unique:Atsak's Sight",
+    "unique:Belmund's Bane",
+    "unique:Sorrowshroud",
+    "unique:Fidelio",
+    "unique:Viper's Pledge",
+    "unique:Winter's Bite",
+    "unique:Nightwalker"
+   ]
+  },
+  {
+   "id": "engines",
+   "title": "What makes a Shadow strong",
+   "aliases": [
+    "strongest",
+    "stärkste",
+    "archetype",
+    "engine",
+    "synergy",
+    "synergie",
+    "build idea",
+    "zusammenhang"
+   ],
+   "effect": "Five engines, by how much of the damage they multiply. (1) Impale and blades: Whirling Blades fills 20 Impales, Blade Vortex or a fast attack takes them out; extra extraction multiplies the blades. (2) Darkness battery: Blade of Night Engulfs, Whirling Blades' Impales on that target refill Darkness, Dark Torture or an Ambush spends it. (3) Shades: a full Shade limit copies each Ambushing melee attack. (4) Necrotic Poison: stacks without limit from big Hits. (5) Traps: many uses released at once from Stealth.",
+   "formula": "Engines 1 and 2 feed each other (Impales give Darkness, Darkness gives more knives). 2 and 3 share the Ambush. 1 and 4 meet in Festering Wounds and Necrosectomy.",
+   "conditions": [
+    "Pick one main engine and at most one that feeds it; Spirit, supports and points do not cover all five"
+   ],
+   "fed_by": [
+    "Impale",
+    "Darkness",
+    "Shades",
+    "Necrotic Poison"
+   ],
+   "feeds": [],
+   "conflicts": [
+    "Mixing elemental weapon damage into 1, 2 or 4"
+   ],
+   "pob": "no",
+   "pob_note": "PoB undervalues all five; its DPS does not rank Shadow archetypes.",
+   "status": "uncertain",
+   "open_questions": [
+    "The ranking of the engines needs measurements in game"
+   ],
+   "sources": [
+    "derived from the other entries"
+   ],
+   "anchors": []
+  },
+  {
+   "id": "ascendancies",
+   "title": "Assassin or Infiltrator",
+   "aliases": [
+    "assassin",
+    "infiltrator",
+    "aszendenz",
+    "ascendancy"
+   ],
+   "effect": "Assassin: Darkness (Dark Fortune), Necrotic Poison (Lethal Venom), Bloodstalker, defence through Stealth (Into the Shadows), coins. Infiltrator: Impales (small nodes 15 % magnitude, Spectral through Maligaro's Workshop), Traps (Expert Planning, Leave No Trace, Dart Traps), Shades as protection (Perfect Crime), Runic Ward.",
+   "formula": "Impale and blades or Traps: Infiltrator. Ambush, Darkness, Poison: Assassin.",
+   "conditions": [],
+   "fed_by": [],
+   "feeds": [
+    "Impale",
+    "Traps",
+    "Darkness",
+    "Necrotic Poison"
+   ],
+   "conflicts": [],
+   "pob": "part",
+   "pob_note": "",
+   "status": "documented",
+   "open_questions": [
+    "Which of the two is stronger overall"
+   ],
+   "sources": [
+    "game data (via Path of Building)"
+   ],
+   "anchors": [
+    "node:Dark Fortune",
+    "node:Lethal Venom",
+    "node:Target: Maligaro's Workshop",
+    "node:Expert Planning",
+    "node:Perfect Crime"
+   ]
+  }
+ ]
+}

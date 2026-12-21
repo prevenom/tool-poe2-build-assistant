@@ -18,4 +18,4 @@ poe2-assistant = "poe2_assistant.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-poe2_assistant = ["lua/*.lua", "web/*"]
+poe2_assistant = ["lua/*.lua", "web/*", "knowledge_data/*.json"]

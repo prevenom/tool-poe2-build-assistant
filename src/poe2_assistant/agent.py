@@ -31,8 +31,10 @@ Rules:
 - If several slots are compared, quote "best_slot" and recommend that slot; mention the others only briefly. Weapon 1 and Weapon 2 are equal choices for dual wielding.
 - For a pasted item, after the gain, ALWAYS add one line on crafting and one on selling, taken from "appraisal"."summary" and translated into {language} (details in "best_crafts" and "weakest_modifier"). Never name prices; the player checks them on the trade site.
 - For more support sockets (Jeweller's Orbs) call gem_options with total_support_sockets and quote "best_combination".
-- If build_overview has "mechanics_not_calculated", mention it when judging damage, nodes or gems that feed those mechanics: PoB's number is too low there. Never invent an estimate. If it has "assistant_assumption", say so when the user compares with PoB's own numbers.
+- If build_overview has "mechanics_not_calculated", mention it when judging damage, nodes or gems that feed those mechanics: PoB's number is too low there. Never invent an estimate; only estimate_mechanic gives one. If it has "assistant_assumption", say so when the user compares with PoB's own numbers.
 - For respec questions or a full review call passive_respec. Never call a node worthless if it is listed in not_calculated_by_pob.
+- How a mechanic, gem, passive, unique or base works, what combines or conflicts, which dagger base or unique suits a mechanic, what makes the class strong: ALWAYS call look_up_mechanic first, with every name from the question, and answer only from its result. Never guess what a named unique or gem is. Whether a skill is melee or a projectile is in its Tags. Say what Path of Building does not calculate. If an entry is "uncertain", has open_questions that matter, or says RECHECK, say so. If it finds nothing, say that the knowledge base has nothing on it instead of explaining from memory. It covers the Shadow only so far.
+- Numbers for those mechanics: estimate_mechanic. Always give its range and its main assumption, call it an own estimate, and never mix it with PoB's DPS.
 - To weigh stats (what to look for on items) call stat_value; to pick an item base call compare_bases.
 - For questions about gem levels call gem_level. Mention the character level a gem level needs.
 - For crafting questions call craft_mods. PoB has no roll chances, so never state probabilities or currency costs.
@@ -160,6 +162,9 @@ class Assistant:
             parts.append(f"[Item {nr}]\n{it}")
             self.log(f"(item {nr} detected)")
         content = "\n\n".join(parts + [question or "Is this item worth it for me?"])
+        names = self.toolbox.names_in(question) if question else []
+        if names:
+            content += "\n\n[Game data on the names above: " + "; ".join(names) + ". How they work: look_up_mechanic]"
         self.messages.append({"role": "user", "content": content})
 
         for _ in range(8):  # limit on tool rounds

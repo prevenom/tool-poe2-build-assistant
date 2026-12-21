@@ -73,6 +73,7 @@ User ── question / item text ──▶ agent.py ──▶ Ollama (language m
 | `src/poe2_assistant/history.py` | Build history (a snapshot whenever the build file changed) |
 | `src/poe2_assistant/agent.py` | Conversation loop with Ollama, system prompt, item detection |
 | `src/poe2_assistant/tools.py` | Tools for the model; condenses PoB's results |
+| `src/poe2_assistant/knowledge.py`, `estimates.py`, `knowledge_data/` | [Knowledge base](docs/knowledge-base.md) for mechanics PoB does not calculate, with own estimates (Shadow only so far) |
 | `src/poe2_assistant/plan.py` | Upgrade plan per character (`plan.json`, readable copy `plan.md`) |
 | `src/poe2_assistant/pob.py` | Calls the Lua scripts and reads the JSON result |
 | `src/poe2_assistant/lua_runner.py` | Starts PoB without a window (one process per call) |
@@ -188,12 +189,14 @@ poe2-assistant --ask "Summarise my build briefly."
 - **Answer language:** set `[assistant] language` in `config.toml`, e.g. `"German"`.
 - **New tool:** see [docs/adding-a-tool.md](docs/adding-a-tool.md).
 - **Tests:** `python -m unittest discover -s tests`
+- **Question catalogue:** `python tests/ask_questions.py <build.xml>` asks the local model and checks the answers (needs PoB and Ollama)
 - **Run time:** every PoB call reloads the build (about 3 seconds); an answer takes 15–35 seconds in total.
 
 ## Known limitations
 
 - **Minion builds:** for a minion skill, "damage" is the minions' DPS as PoB calculates it (the player's own is 0 there).
-- The list of **mechanics PoB does not calculate** (Ambush, Darkness, Stealth and others) names the ones known so far; most come from the Shadow's tree. For other classes, such effects are caught when PoB has no calculation for a gem's stat, and otherwise not: compare the numbers with the game.
+- The list of **mechanics PoB does not calculate** (Ambush, Darkness, Stealth and others) names the ones known so far; most come from the Shadow's tree. For other classes, such effects are caught when PoB has no calculation for a gem's stat, and otherwise not: compare the numbers with the game. [What PoB calculates](docs/pob-coverage.md) has the full count.
+- The **knowledge base** covers the Shadow only. Its estimates are ranges in "weapon hits", not DPS, and most have not been measured in game.
 - **Passive suggestions** rate each node on its own (with its path); the gains of several suggestions are not simply additive.
 - Small **attribute nodes** on a path are counted without a stat, because in game you choose +5 Str, Dex or Int for each.
 - **Ascendancy points** are not part of the suggestions.

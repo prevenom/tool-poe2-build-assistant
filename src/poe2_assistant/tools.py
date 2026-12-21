@@ -7,10 +7,64 @@ import json
 import os
 import re
 
-from . import exchange, history, pob
+from . import estimates, exchange, history, knowledge, pob
 from .plan import Plan, PlanError, checks as plan_checks, progress
 
 TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "look_up_mechanic",
+            "description": "Knowledge base for the Shadow (Assassin, Infiltrator): how mechanics, skills, supports, passives, uniques and "
+                           "dagger bases work and how they fit together (Darkness, Stealth, Ambush, Shades, Impale, Necrotic Poison, Bleeding, "
+                           "Traps ...). Returns checked entries with formula, conditions, conflicts and status, and the exact game text. Use it "
+                           "for every question on how something works, what combines, which dagger base or unique fits a mechanic, or what makes the class strong.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "English names of the mechanics, gems, passives or items in question, e.g. "
+                                                               "'Lethal Venom Stacking Toxins' or 'Impale Blade Vortex'"},
+                },
+                "required": ["query"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "estimate_mechanic",
+            "description": "Own estimate, as a range, for Shadow mechanics Path of Building does not calculate. Results are in 'weapon hits' "
+                           "(1 = one average hit of the weapon), not DPS. kinds: ambush (Darkness, Shades), darkness_income, impale, "
+                           "blade_vortex, poison (also Lethal Venom), bleeding (also Crimson Assault). Leave out values you do not know.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "kind": {"type": "string", "enum": ["ambush", "darkness_income", "impale", "blade_vortex", "poison", "bleeding"]},
+                    "darkness": {"type": "number", "description": "Darkness spent or maximum Darkness (default 30)"},
+                    "darkness_effect_increased": {"type": "number", "description": "% increased amount of Darkness consumed"},
+                    "shades": {"type": "number", "description": "ambush: Shades in reach, only if the user mentions Shades"},
+                    "dark_torture": {"type": "boolean"},
+                    "darkness_per_second": {"type": "number"},
+                    "impales_per_second": {"type": "number"},
+                    "applying_skill": {"type": "string", "description": "impale, blade_vortex: skill that Impales (default Whirling Blades)"},
+                    "dual_wield": {"type": "boolean"},
+                    "impale_magnitude_increased": {"type": "number"},
+                    "additional_maximum_impales": {"type": "number"},
+                    "additional_extractions": {"type": "number", "description": "additional Impales per extraction; 100 % chance = 1"},
+                    "attacks_per_second": {"type": "number", "description": "of the weapon"},
+                    "hit": {"type": "number", "description": "poison, bleeding: size of the hit in weapon hits (skill multiplier, e.g. 2.17)"},
+                    "magnitude_increased": {"type": "number"},
+                    "magnitude_more": {"type": "number"},
+                    "duration_increased": {"type": "number", "description": "% increased duration, negative for reduced"},
+                    "lethal_venom": {"type": "boolean"},
+                    "crimson_assault": {"type": "boolean"},
+                    "aggravated": {"type": "boolean"},
+                    "seconds_between_hits": {"type": "number"},
+                },
+                "required": ["kind"],
+            },
+        },
+    },
     {
         "type": "function",
         "function": {
@@ -1244,10 +1298,23 @@ class Toolbox:
             return slot
         return "auto"
 
+    def names_in(self, question: str) -> list[str]:
+        """What the names in a question are, so the model does not have to guess. Empty if PoB cannot say."""
+        try:
+            return knowledge.names_in(knowledge.game_text(self.pob_path), question)
+        except (pob.PobError, ValueError, OSError):
+            return []
+
     def run(self, name: str, args: dict) -> str:
         try:
             if name == "build_overview":
                 return json.dumps(self.overview(), ensure_ascii=False)
+            if name == "look_up_mechanic":
+                r = knowledge.lookup(knowledge.load(), knowledge.game_text(self.pob_path), str(args.get("query") or ""))
+                return json.dumps(r, ensure_ascii=False)
+            if name == "estimate_mechanic":
+                r = estimates.estimate(knowledge.game_text(self.pob_path), str(args.get("kind") or ""), args)
+                return json.dumps(r, ensure_ascii=False)
             if name == "find_weak_spots":
                 w = weak_spots(self.overview())
                 z = pob.supports_without_damage(self.pob_path, self.build_xml, config=self.config)

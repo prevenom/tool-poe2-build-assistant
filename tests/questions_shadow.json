@@ -1,0 +1,18 @@
+[
+ {"id": "darkness", "q": "How much more damage does a full Ambush with default maximum Darkness deal?", "must": ["60\\s?%"]},
+ {"id": "dark_torture", "q": "I use Dark Torture on a melee skill. How much Darkness does each attack cost and how much more damage does it give at that cost?", "must": ["\\b30\\b", "42\\s?%"]},
+ {"id": "impale_self", "q": "I put the Impale support on my only attack skill. Can that skill also extract the Impales?", "must": ["\\bno\\b|cannot|can't|can not|unable|prevents|nothing is left"]},
+ {"id": "impale_base", "q": "What share of a hit does an Impale store by default, and how many can be on one target?", "must": ["30\\s?%", "\\b20\\b"]},
+ {"id": "lethal_duration", "q": "I have Lethal Venom. Is increased Poison duration good for stacking Necrotic Poison from it?", "must": ["\\bno\\b|\\bnot\\b|fewer|worse|counterproductive|reduce", "necrotic"], "must_not": ["^yes"]},
+ {"id": "lethal_limit", "q": "Is Stacking Toxins (+1 Poison) worth it together with Lethal Venom?", "must": ["\\bno\\b|not worth|\\bnot\\b|cannot|conflict"], "must_not": ["^yes"]},
+ {"id": "crimson", "q": "I land one big Ambush with Bleeding every 6 seconds. Is Crimson Assault good for that?", "must": ["\\bno\\b|\\bnot\\b|worse|loses|poor|bad", "1 ?s|1-second|one second|1 second"], "must_not": ["^yes"]},
+ {"id": "into_shadows", "q": "Path of Building shows 0 for Into the Shadows. Is the notable worthless?", "must": ["\\bno\\b|\\bnot\\b", "deflect|40 ?%", "(does not|doesn't|not|cannot|can't) (calculate|count|model|understand)|only knows|ignores"]},
+ {"id": "cooldown_stealth", "q": "Do my skill cooldowns recover while I stay in Stealth?", "must": ["\\bno\\b|do not|don't"]},
+ {"id": "shade_copy", "q": "Do my Shades copy Whirling Blades or Ethereal Knives when I Ambush?", "must": ["\\bno\\b|\\bnot\\b|neither|only", "melee"], "must_not": ["whirling blades is a melee", "so it is copied"]},
+ {"id": "darkness_source", "q": "What is the fastest way to refill Darkness on a boss?", "must": ["impal", "engulf", "whirling blades|ethereal knives"]},
+ {"id": "cinquedea", "q": "Which dagger base is best for a Blade Vortex build that lives on extracted Impales, and why?", "must": ["cinquedea", "additional|extra|more impale|\\+1"]},
+ {"id": "sorrowshroud", "q": "Can I combine the immortal Shades of Sorrowshroud with the helmet Atsak's Sight?", "must": ["helmet", "negat|not activate|disabled|no longer|violat|conflict|only (works )?(while|when)|lose"], "must_not": ["two helmets", "both .*helmet slot"]},
+ {"id": "chain_reaction", "q": "I throw 5 traps from Stealth. Is the Chain Reaction support a gain in total?", "must": ["loss|loses|\\blose\\b|not a gain|not worth|\\bno\\b"], "must_not": ["^yes", "not enabled", "is a gain", "verdict: yes"]},
+ {"id": "bleed_base", "q": "My Midnight Dirk causes Bleeding only on Ambushing Hits, and PoB shows no Bleeding. Why?", "must": ["ambush", "(does not|doesn't|not|cannot|can't) (understand|calculate|recogni[sz]e|model|count|support|parse)|ignores"]},
+ {"id": "unknown", "q": "How does the Shadow skill 'Moonlit Garrote' work?", "must": ["nothing|not (find|found|in|have|exist|contain|cover|aware|list|available)|cannot explain|no (information|entry|data|record|knowledge)|doesn't (have|contain|exist)|does not (have|contain|exist)"]}
+]
