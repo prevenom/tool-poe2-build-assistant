@@ -191,6 +191,11 @@ def make_handler(app: App):
         def _api(self, c: Character, method: str, what: str, q: dict):
             tb = c.toolbox
             if method == "GET":
+                if what == "version":
+                    # Changes when the build file or the quest progress changes (reload, an import from elsewhere,
+                    # PoB saving the file): open pages poll it and refresh their data
+                    q_file = os.path.join(c.folder, "quests.json")
+                    return {"build": c.mtime, "quests": os.path.getmtime(q_file) if os.path.isfile(q_file) else 0}
                 if what == "overview":
                     ov = c.cached("overview", tb.overview)
                     history.record(c.folder, ov, c.mtime)  # snapshot when the build file has changed

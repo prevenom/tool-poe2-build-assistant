@@ -616,6 +616,7 @@ async function saveQuest(values) {
   setBusy("Saving quest progress", true);
   try {
     S.quests = await call(api("quests"), { values });
+    S.buildVer = null;   // this page already shows the change
     // Every number depends on these settings: reload the build and drop results calculated before
     Object.assign(S, { ps: null, gems: null, cmp: null, nodeEval: {} });
     S.ov = await call(api("overview"));
@@ -1055,6 +1056,9 @@ $("chatReset").onclick = async () => { try { await call(api("chat/reset"), {}); 
 /* ---------- Tree: drawn like PoB's window, with PoB's own graphics ---------- */
 const cv = $("treeCv"), cx = cv.getContext("2d");
 let byId = new Map(), sheets = {}, tview = null, drawQueued = false;
+// true once the user moved or zoomed the tree; then a refresh keeps their view, otherwise the tree stays
+// centred on the allocated passives (e.g. an OBS source nobody touches)
+let userView = false;
 
 async function loadTree() {
   if (!S.char || S.tree) return;
@@ -1080,6 +1084,7 @@ async function loadPassives() {
   try { S.ps = { key, ...(await call(api("passives") + "?max_points=" + S.pts)) }; }
   catch (e) { S.ps = { key, error: e.message }; }
   setBusy("Rating reachable passives", false);
+  if (!userView) tview = null;   // the home view includes the suggested paths: fit it again now that they are known
   renderInspector(); queueDraw();
 }
 // Conditions PoB counts as always met (or never) for a passive; from passives.lua
@@ -1148,7 +1153,7 @@ function drawTree() {
   if (!tview) tview = homeView();
   if (S.focusNode != null) {            // "Show in tree" from another view
     const fn = byId.get(S.focusNode); S.focusNode = null;
-    if (fn) { tview = fitView([fn], 1400); renderInspector(); }
+    if (fn) { userView = true; tview = fitView([fn], 1400); renderInspector(); }
   }
   tview.h = tview.w * box.height / box.width;
   const dpr = cv.width / box.width, s = cv.width / tview.w;
@@ -1274,6 +1279,7 @@ function zoomAt(f, sx, sy) {           // f < 1 zooms in; (sx, sy) is the screen
     const c = center(), d = dist(), u = tview.w / cv.getBoundingClientRect().width;
     if (start) moved = Math.max(moved, Math.hypot(e.clientX - start.x, e.clientY - start.y));
     tview = { ...tview, x: tview.x - (c.x - last.c.x) * u, y: tview.y - (c.y - last.c.y) * u };
+    if (moved >= 10 || (d && last.d)) userView = true;
     if (d && last.d) zoomAt(last.d / d, c.x, c.y); else queueDraw();
     last = { c, d };
   });
@@ -1293,11 +1299,11 @@ function zoomAt(f, sx, sy) {           // f < 1 zooms in; (sx, sy) is the screen
   };
   cv.addEventListener("pointerup", end);
   cv.addEventListener("pointercancel", end);
-  cv.addEventListener("wheel", (e) => { if (!tview) return; e.preventDefault(); zoomAt(e.deltaY > 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
-  cv.addEventListener("dblclick", () => { if (S.tree?.nodes) { tview = homeView(); queueDraw(); } });
+  cv.addEventListener("wheel", (e) => { if (!tview) return; e.preventDefault(); userView = true; zoomAt(e.deltaY > 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+  cv.addEventListener("dblclick", () => { if (S.tree?.nodes) { userView = false; tview = homeView(); queueDraw(); } });
 })();
-$("tFit").onclick = () => { if (S.tree?.nodes) { tview = homeView(); queueDraw(); } };
-$("tAsc").onclick = () => { const a = S.tree?.nodes?.filter((n) => n.asc); if (a?.length) { tview = fitView(a); queueDraw(); } };
+$("tFit").onclick = () => { if (S.tree?.nodes) { userView = false; tview = homeView(); queueDraw(); } };
+$("tAsc").onclick = () => { const a = S.tree?.nodes?.filter((n) => n.asc); if (a?.length) { userView = true; tview = fitView(a); queueDraw(); } };
 const zoomBtn = (f) => { if (!tview) return; const b = cv.getBoundingClientRect(); zoomAt(f, b.left + b.width / 2, b.top + b.height / 2); };
 $("tIn").onclick = () => zoomBtn(1 / 1.6);
 $("tOut").onclick = () => zoomBtn(1.6);
@@ -1367,7 +1373,7 @@ function renderInspector() {
       const i = +d.dataset.i;
       S.sug = S.sug === i ? null : i;
       const s = sugList()[i];
-      if (S.sug != null && s) { S.sel = s.id; const ns = s.ids.map((x) => byId.get(x)).filter(Boolean); if (ns.length) tview = fitView(ns, 1400); }   // with room around the path
+      if (S.sug != null && s) { S.sel = s.id; const ns = s.ids.map((x) => byId.get(x)).filter(Boolean); if (ns.length) { userView = true; tview = fitView(ns, 1400); } }   // with room around the path
       renderInspector(); queueDraw();
     };
     d.onclick = pick; d.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
@@ -1388,7 +1394,8 @@ async function pickChar(name) {
   $("charSub").textContent = "";
   const keepError = S.refreshing === false && S.error;  // an import error stays visible after the reload
   Object.assign(S, { ov: null, tree: null, ps: null, sug: null, sel: null, gems: null, cmp: null, slots: null, tf: null, plan: null, quests: null, hist: null, heatData: null, error: keepError || null });
-  tview = null;
+  tview = null; userView = false;
+  S.buildVer = null;   // the next check takes the version this page now shows
   $("view-items").dataset.ready = "";
   renderView(); renderStatus(); loadChat();
   setBusy("Loading the build", true);
@@ -1406,6 +1413,38 @@ async function pickChar(name) {
   if (S.view === "craft") CR.bases ? craftLoad() : loadCraft();
 }
 $("charSel").onchange = (e) => pickChar(e.target.value);
+
+// Every open page (browser, widget, OBS source) follows the build: when it changed (Reload in any page, an import
+// from elsewhere, Path of Building saving the file, quest progress), the data is loaded again in place,
+// without reloading the page and without blanking what is shown meanwhile.
+async function refreshInPlace() {
+  const keep = userView ? tview : null;
+  let ov, tree = null;
+  try { ov = await call(api("overview")); } catch { return; }
+  if (S.tree && !S.tree.error) { try { tree = await call(api("tree")); } catch { /* keep the old tree */ } }
+  Object.assign(S, { ov, ps: null, sug: null, gems: null, slots: null, tf: null, plan: null, quests: null, hist: null, heatData: null });
+  if (tree && tree.version === S.tree.version) {
+    S.tree = tree; byId = new Map(tree.nodes.map((n) => [n.id, n]));
+    tview = keep;                      // null: centred on the allocated passives again (homeView)
+    loadPassives(); loadHeat();
+  } else if (S.tree) { S.tree = null; tview = null; if (S.view === "tree") loadTree(); }
+  $("charSub").textContent = ov.error ? "" : t("{class}, level {level}", { class: ov.ascendancy || t(ov.class), level: ov.level });
+  $("view-items").dataset.ready = "";
+  loadHistory(); renderView(); renderStatus(); queueDraw();
+  if (S.view === "plan") loadPlan();
+  if (S.view === "quests") loadQuests();
+  if (S.view === "items") loadSlots();
+  CR.data = null; CR.ev = null;
+  if (S.view === "craft") CR.bases ? craftLoad() : loadCraft();
+}
+setInterval(async () => {
+  if (!S.char || S.refreshing || S.busy.size) return;
+  try {
+    const v = await call(api("version")), key = `${v.build}|${v.quests}`;
+    if (S.buildVer == null) S.buildVer = key;
+    else if (key !== S.buildVer) { S.buildVer = key; await refreshInPlace(); }
+  } catch { /* server restarting */ }
+}, 3000);
 function fillChars(selected) {
   $("charSel").innerHTML = S.chars.map((c) => `<option>${esc(c)}</option>`).join("");
   if (selected) $("charSel").value = selected;
