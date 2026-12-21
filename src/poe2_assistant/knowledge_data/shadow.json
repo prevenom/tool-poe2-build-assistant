@@ -334,7 +334,7 @@
    "id": "eclipse",
    "title": "Eclipse",
    "aliases": [],
-   "effect": "Costs 100 Glory, which you build by gaining Darkness. While it lasts, every attack counts as used from Stealth and as spending your maximum Darkness, and your Shades do not expire.",
+   "effect": "Costs 100 Glory. You gain 1 Glory per Darkness gained, none while Eclipse is active. While it lasts, every attack counts as used from Stealth and as spending your maximum Darkness, and your Shades do not expire.",
    "formula": "Drain: none for 3 s, then about 7.3 per second at gem level 20, growing by 100 % each second. With 30 Darkness it lasts about 5 to 6 s; more maximum Darkness makes it longer and stronger.",
    "conditions": [
     "80 % less Darkness gained while active"
@@ -372,7 +372,7 @@
     "klone"
    ],
    "effect": "Clones that stand still, draw attacks, and copy your Ambushing melee attack if an enemy is in reach. Default limit 3, duration 6 s.",
-   "formula": "Ambushing melee attack = 1 + (Shades in reach) x (share of your damage they deal). At a full share, 3 Shades mean 4 times the attack.",
+   "formula": "Each Shade in reach adds 50 % of your Ambushing melee attack (game text on echoing Skills: the copy deals 50 % less damage, otherwise identical, so it includes the Darkness bonus). 3 Shades: 2.5 times the attack, 5 Shades: 3.5 times. Exception: the dash of Shadow Assault's Final Strike is repeated by all your Shades, with or without Ambush, and its gem data switches the 50 % penalty off.",
    "conditions": [
     "Only Ambushing MELEE attacks are copied: Viper Strike, Blade of Night, Shadow Assault, Shadow Extraction, Viper's Bite, Dagger Stab. NOT copied, because they are projectile skills: Whirling Blades, Ethereal Knives, Cobra Lash, Pestilent Volley. Blade Vortex is not melee either",
     "Only Shades in reach of a target",
@@ -398,11 +398,13 @@
    "pob_note": "PoB has no Shades. '+1 to Shade Limit' and 'increased damage with Shades' add 0.",
    "status": "documented",
    "open_questions": [
-    "The share of your damage a copy deals is not in the text. Only 'increased damage with Shades' is."
+    "Whether every Shade's dash of Shadow Assault really deals full damage to the same target: text and data say so, not measured yet"
    ],
    "sources": [
     "game data (via Path of Building): constants",
-    "poe2db.tw keyword pop-up Shade"
+    "poe2db.tw keyword pop-up Shade",
+    "poe2db.tw keyword pop-up Echoing Skills",
+    "game data (via Path of Building): Shade Dash stats"
    ],
    "anchors": [
     "const:BaseShadeLifetimeMs",

@@ -79,7 +79,7 @@ class Estimates(unittest.TestCase):
         self.assertEqual(estimates.estimate(TEXT, "ambush", {})["low"], 1.6)
         self.assertEqual(estimates.estimate(TEXT, "ambush", {"dark_torture": True})["low"], 1.42)
         r = estimates.estimate(TEXT, "ambush", {"shades": 3})
-        self.assertEqual((r["low"], r["high"]), (1.6, 6.4))
+        self.assertEqual((r["low"], r["high"]), (1.6, 4.0))  # each Shade adds a copy with 50 % less damage
 
     def test_impale_is_capped_by_the_limit(self):
         r = estimates.estimate(TEXT, "impale", {"dual_wield": True})

@@ -40,13 +40,13 @@ def ambush(text: dict, a: dict) -> dict:
     if a.get("dark_torture"):
         darkness = min(darkness, 30)
         dark = darkness * c["BaseMoreDamagePerDarkness"] / 100 * effect * 0.7
-    low, high = 1 + dark, (1 + dark) * (1 + shades)
+    low, high = 1 + dark, (1 + dark) * (1 + 0.5 * shades)
     steps = [f"{darkness:g} Darkness x {c['BaseMoreDamagePerDarkness']:g} % x {effect:.2f}"
              + (" x 0.7 (Dark Torture)" if a.get("dark_torture") else "") + f" = {_pct(dark)} more damage"]
     notes = ["increases to the amount of Darkness consumed add up"]
     if shades:
-        steps.append(f"without Shades: {low:.2f}; up to {shades:g} Shades copy the attack")
-        notes.append("low: the Shades copy nothing; high: each copies the full damage (the game does not state the share); melee only")
+        steps.append(f"without Shades: {low:.2f}; each of up to {shades:g} Shades adds a copy with 50 % less damage")
+        notes.append("low: no Shade is in reach of the target; high: all are; melee only")
     return _result("damage of one Ambushing attack compared with the same attack without Stealth", low, high,
                    "times the normal attack", steps, notes)
 

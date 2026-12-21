@@ -6,8 +6,9 @@ import datetime
 import json
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 
-from . import analysis, estimates, exchange, history, knowledge, pob
+from . import analysis, combat, estimates, exchange, history, knowledge, pob
 from .plan import Plan, PlanError, checks as plan_checks, progress
 
 TOOLS = [
@@ -18,6 +19,17 @@ TOOLS = [
             "description": "Analysis of a Shadow build with reasons: which engine its damage lives on, what is missing for it, parts that contradict "
                            "each other, bottlenecks, item lines and passives that do nothing or even cost damage, and what would strengthen it. Use it for "
                            "'what does my build live on', 'what is wrong with my build', 'which mods are useless', 'where is the bottleneck'.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "simulate_fight",
+            "description": "Plays a 60 second boss fight with this Shadow build including what Path of Building leaves out: Stealth, Ambush, Darkness, "
+                           "Shade copies, Eclipse, mana. Returns a damage range, the best order of skills found, what each mechanic adds and which "
+                           "open question matters most. Use it for 'how much damage do I really do', 'in which order should I use my skills', "
+                           "'what do my Shades or Eclipse add'.",
             "parameters": {"type": "object", "properties": {}},
         },
     },
@@ -1322,6 +1334,11 @@ class Toolbox:
                 return json.dumps(self.overview(), ensure_ascii=False)
             if name == "analyse_build":
                 self.analysis = r = analysis.analyse(pob.analyse(self.pob_path, self.build_xml, config=self.config), knowledge.game_text(self.pob_path))
+                return json.dumps(r, ensure_ascii=False)
+            if name == "simulate_fight":
+                with ThreadPoolExecutor(2) as pool:
+                    parts = [pool.submit(f, self.pob_path, self.build_xml, config=self.config) for f in (pob.combat, pob.analyse)]
+                    r = combat.report(parts[0].result(), parts[1].result(), knowledge.game_text(self.pob_path))
                 return json.dumps(r, ensure_ascii=False)
             if name == "look_up_mechanic":
                 r = knowledge.lookup(knowledge.load(), knowledge.game_text(self.pob_path), str(args.get("query") or ""))

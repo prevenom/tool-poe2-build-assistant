@@ -1,0 +1,123 @@
+"""Tests for the simulated fight (no PoB; the fighter is made up, so every result can be worked out by hand).
+
+    python -m unittest discover -s tests
+"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from poe2_assistant import combat  # noqa: E402
+from poe2_assistant.combat import Attack, Fighter, Vanish  # noqa: E402
+
+BEST = {"dash_copies": 1.0, "shades_live": 1.0, "reach": 1.0, "impales": 1.0, "glory_when_full": True, "third_strike": False, "pause": 0.0}
+
+
+def fighter(attacks, vanish=(), eclipse=None, **kw):
+    values = {"max_darkness": 30, "darkness_regen": 0, "more_per_darkness": 0.02, "shade_limit": 3, "shade_time": 6, "mana": 1000, "mana_regen": 0}
+    return Fighter(list(attacks), list(vanish), **{**values, **kw}, eclipse=eclipse)
+
+
+def order(filler, ambush=None, **kw):
+    return {"filler": filler, "ambush": ambush or filler, "refill": None, "threshold": 1.0, "eclipse_shades": 0, **kw}
+
+
+def play(f, o, seconds=10, **kw):
+    log = []
+    return combat.simulate(f, o, {**BEST, **kw}, seconds, log), log
+
+
+STAB = Attack("Stab", 100, 120, 0.5, 0.5)
+
+
+class Rules(unittest.TestCase):
+    def test_plain_attack_is_pobs_dps(self):
+        r, _ = play(fighter([STAB]), order("Stab"))
+        self.assertAlmostEqual(r["dps"], 200)
+
+    def test_ambush_spends_darkness_and_shades_copy_half(self):
+        f = fighter([STAB], [Vanish("Shroud", 0.5, 100, 1, 0, 30, 6)])
+        _, log = play(f, order("Stab"))
+        # 120 x (1 + 30 x 2 %) = 192, and one Shade adds half of it
+        self.assertEqual((log[0]["damage"], log[0]["darkness"]), (288, 0))
+        self.assertEqual(log[1]["damage"], 100)
+
+    def test_projectile_attacks_are_not_copied(self):
+        f = fighter([Attack("Knives", 100, 120, 0.5, 0.5, melee=False)], [Vanish("Shroud", 0.5, 100, 1, 0, 30, 6)])
+        self.assertEqual(play(f, order("Knives"))[1][0]["damage"], 192)
+
+    def test_cooldown_stands_still_in_stealth(self):
+        slow = Attack("Slow", 100, 100, 1.0, 1.0)
+        r, _ = play(fighter([slow], [Vanish("Shroud", 1, 4, 1, 0, 30, 0)]), order("Slow"), seconds=12)
+        # vanish 1 s + ambush 1 s, then 4 s of attacks until it is ready again: one Ambush in 6 s
+        self.assertEqual(r["ambushes_from_stealth"], 2)
+
+    def test_shadow_assault_dashes(self):
+        a = Attack("Assault", 10, 10, 0.5, 0.5, dash=True, dash_damage=100, dash_ambush=100, dash_time=0.5)
+        f = fighter([a], shade_time=60)
+        # strike with both weapons, strike, dash; the dashes grow with the Shades up to the limit of 3
+        self.assertEqual([x["damage"] for x in play(f, order("Assault"), 6)[1]], [20, 10, 100, 20, 10, 200, 20, 10, 300, 20, 10, 300])
+        self.assertEqual([x["damage"] for x in play(f, order("Assault"), 4.5, dash_copies=0.0)[1]][2::3], [100, 100, 100])
+
+    def test_eclipse(self):
+        f = fighter([STAB], eclipse={"time": 1, "cost": 0, "glory": 30, "delay": 3, "drain": 10}, darkness_regen=30)
+        r, log = play(f, order("Stab"), 7)
+        first = next(i for i, x in enumerate(log) if x["what"] == "Eclipse")
+        self.assertEqual(log[first + 1]["damage"], 192)  # full Darkness bonus without spending any
+        self.assertGreater(log[first + 2]["darkness"], 0)
+        # 30 Darkness + 6 per second gained: 3 s free, then 10, 20, ... per second
+        self.assertTrue(4.9 < r["eclipse_seconds"] < 6, r["eclipse_seconds"])
+        self.assertEqual(max(x["glory"] for x in log[first:]), 0)
+
+    def test_glory_only_for_darkness_gained(self):
+        f = fighter([STAB], eclipse={"time": 1, "cost": 0, "glory": 100, "delay": 3, "drain": 10}, darkness_regen=30)
+        self.assertEqual(play(f, order("Stab"), glory_when_full=False)[0]["eclipses"], 0)
+        self.assertGreater(play(f, order("Stab"))[0]["eclipses"], 0)
+
+    def test_without_mana_the_free_attack_is_used(self):
+        r, log = play(fighter([Attack("Big", 500, 500, 0.5, 0.5, cost=100), STAB], mana=250), order("Big"), 5)
+        self.assertEqual([x["what"] for x in log[:4]], ["Big", "Big", "Stab", "Stab"])
+        self.assertEqual(r["no_mana"], 8)
+
+    def test_impales_refill_darkness(self):
+        f = fighter([Attack("Night", 100, 100, 0.5, 0.5, engulfs=6), Attack("Knives", 50, 50, 0.5, 0.5, melee=False, impales=10)])
+        _, log = play(f, order("Night", refill="Knives"), 3)
+        self.assertEqual([x["darkness"] for x in log[:5]], [0, 10, 20, 30, 30])
+
+
+class Fight(unittest.TestCase):
+    def test_range_and_best_order(self):
+        weak = Attack("Weak", 50, 60, 0.5, 0.5)
+        r = combat.fight(fighter([weak, STAB], [Vanish("Shroud", 0.5, 6, 1, 0, 10, 6)], darkness_regen=5))
+        self.assertEqual((r["order"]["filler"], r["order"]["ambush"]), ("Stab", "Stab"))
+        self.assertLessEqual(r["low"], r["high"])
+        self.assertLessEqual(r["without"]["shades"], 0)
+
+    def test_vanishes_for_the_shades_even_without_darkness(self):
+        r = combat.fight(fighter([STAB], [Vanish("Shroud", 0.1, 3, 1, 0, 0, 6)]))
+        self.assertGreater(r["per_minute"]["ambushes_from_stealth"][1], 0)
+
+    def test_unused_refill_is_not_recommended(self):
+        r = combat.fight(fighter([STAB, Attack("Night", 1, 1, 0.5, 0.5, engulfs=6), Attack("Knives", 1, 1, 0.5, 0.5, melee=False, impales=10)]))
+        self.assertIsNone(r["order"]["refill"])
+
+
+class Measuring(unittest.TestCase):
+    def test_copies_from(self):
+        self.assertEqual(combat.copies_from([(1, 2), (2, 4), (3, 6), (5, 10)])["share"], 1)
+        self.assertEqual(combat.copies_from([(1, 2), (2, 3), (3, 4), (5, 6)])["share"], 0.5)
+        r = combat.copies_from([(1, 2.2), (1, 1.9), (2, 4.1), (3, 5.8), (4, 8.3), (5, 9.7)])
+        self.assertTrue(r["low"] < 1 < r["high"] and r["low"] > 0.5, r)
+
+    def test_too_few_readings(self):
+        for readings in ([(1, 2), (2, 4)], [(2, 4), (2, 4), (2, 4)]):
+            with self.assertRaises(ValueError):
+                combat.copies_from(readings)
+
+    def test_every_assumption_is_a_range(self):
+        self.assertEqual(set(combat.assumptions(False)), set(BEST))
+
+
+if __name__ == "__main__":
+    unittest.main()

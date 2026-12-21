@@ -34,6 +34,29 @@ model is involved.
 `python tests/make_shadow_builds.py <folder>` writes five synthetic builds, one per engine except Shade copies and one full of contradictions; ask the
 local model about them with `python tests/ask_questions.py <folder> --catalogue questions_builds.json`.
 
+## Simulated fight
+
+`simulate_fight` (`combat.py`, `lua/combat.lua`) plays 60 seconds against one boss. PoB supplies damage, speed, cost and cooldown of every part of every
+attack, once more with the "with Ambushing Skills" bonuses it otherwise drops. The simulation adds Stealth, Ambush, Darkness, Shade copies, Eclipse, Dark
+Torture and mana, by the rules in the game's texts. It tries many simple orders of skills and reports the best one.
+
+- **The result is a range.** `ASSUMPTIONS` lists what the texts leave open; a careful and a best run bracket it, and the result says how much each
+  open question matters.
+- **Not covered:** Blade Vortex, Poison, Bleeding, Impale damage, Traps, skills that wait for an enemy Hit, movement, and that enemy
+  armour holds back small Hits more than large ones. It is not PoB's DPS and no promise.
+- **Sources of the two most important numbers:** a Shade's copy deals 50 % less damage (keyword text on echoing Skills); the dash of Shadow Assault is
+  repeated by all Shades without that penalty (gem text and the stat `skill_duplicants_ignore_inherent_damage_penalty`).
+
+### Measuring in game
+
+The largest open question is whether every further Shade's dash of Shadow Assault adds full damage. To measure it, start without Shades, attack a boss with
+Shadow Assault only, record it, and read how much of the life bar each Final Strike takes. Then:
+
+`python -m poe2_assistant.combat 1:2.1 2:4.0 3:6.3` (Shades that dashed : % of the bar lost; run it with `src` on the Python path)
+
+It fits the share with its error. A confirmed value goes into `knowledge_data/measured.json`, for example `{"dash_copies": {"low": 0.9, "high": 1.1}}`,
+and replaces the assumption everywhere.
+
 ## Rules for entries
 
 - **Sources, in this order:** game data and the game's own text, official GGG texts, wikis. Guides only give hints, never a source.

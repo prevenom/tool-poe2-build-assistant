@@ -85,6 +85,10 @@ def analyse(pob_path: str, build_xml: str, config: str | None = None) -> dict:
     return run(pob_path, "analyse.lua", os.path.abspath(build_xml), config=config)
 
 
+def combat(pob_path: str, build_xml: str, config: str | None = None) -> dict:
+    return run(pob_path, "combat.lua", os.path.abspath(build_xml), config=config)
+
+
 def build_info(pob_path: str, build_xml: str, config: str | None = None) -> dict:
     return run(pob_path, "build_info.lua", os.path.abspath(build_xml), config=config)
 

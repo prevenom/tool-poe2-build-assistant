@@ -1,0 +1,432 @@
+"""A simulated fight against one boss for Shadow builds that live on Darkness, Ambush and Shades.
+
+PoB supplies damage, speed, cost and cooldown of every attack (combat.lua). This file adds what PoB leaves out: Stealth,
+Ambush, Darkness, Shade copies, Eclipse, Dark Torture and running out of mana. The rules are the game's own texts; where
+they leave something open, a "careful" and a "best" run bracket it (ASSUMPTIONS). Damage is an average (no random crits)
+against the enemy set in PoB, attacking all the time.
+
+The order of skills is not guessed: many simple orders are played through and the best one is reported.
+"""
+import itertools
+import json
+import os
+import re
+from dataclasses import dataclass, field
+
+from . import analysis
+
+SHADE_COPY = 0.5  # game text "Echoing Skills": the Echo deals 50 % less damage, otherwise identical
+SECONDS = 60
+STEP_LIMIT = 5000
+
+# What the texts leave open: (key, careful value, best value, text). A measurement in game replaces both (measured.json)
+MEASURED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "knowledge_data", "measured.json")
+ASSUMPTIONS = (
+    ("dash_copies", 0.0, 1.0, "damage of each further Shade's dash with Shadow Assault, compared with the first (gem text and data: full damage; not measured)"),
+    ("shades_live", 0.5, 1.0, "share of their time your Shades survive the boss"),
+    ("reach", 0.5, 1.0, "share of your Shades close enough to the boss to copy an attack (the dash of Shadow Assault always reaches)"),
+    ("impales", 0.3, 1.0, "share of the knives that reach the boss"),
+    ("glory_when_full", False, True, "Darkness gained at the maximum still counts as Glory for Eclipse"),
+    ("third_strike", False, True, "the third strike of Shadow Assault hits as well as its Shades"),
+    ("pause", 0.15, 0.0, "seconds lost at every change between skills"),
+)
+
+
+def assumptions(best: bool) -> dict:
+    return {key: hi if best else lo for key, lo, hi, _ in _assumptions()}
+
+
+def _assumptions() -> list[tuple]:
+    """ASSUMPTIONS with what has been measured: {"dash_copies": {"low": 0.9, "high": 1.1}}"""
+    with open(MEASURED, encoding="utf-8") as fh:
+        known = json.load(fh)
+    return [(k, known[k]["low"], known[k]["high"], text) if k in known else (k, lo, hi, text) for k, lo, hi, text in ASSUMPTIONS]
+
+
+def copies_from(readings: list[tuple[int, float]]) -> dict:
+    """What share of the damage each further Shade adds, from (Shades that hit, part of the boss's life lost) readings.
+
+    Least squares for loss = own x (1 + share x (Shades - 1)); the range is two standard errors.
+    """
+    points = [(n - 1, y) for n, y in readings]
+    if len(points) < 3 or len({x for x, _ in points}) < 2:
+        raise ValueError("At least 3 readings with at least 2 different numbers of Shades are needed.")
+    k = len(points)
+    mx, my = sum(x for x, _ in points) / k, sum(y for _, y in points) / k
+    sxx = sum((x - mx) ** 2 for x, _ in points)
+    slope = sum((x - mx) * (y - my) for x, y in points) / sxx
+    own = my - slope * mx
+    if own <= 0:
+        raise ValueError("The readings do not fit: a hit with one Shade would do no damage.")
+    var = sum((y - own - slope * x) ** 2 for x, y in points) / (k - 2)
+    share = slope / own
+    # Error of slope / own; both come from the same line, so they are not independent
+    error = 2 * (var * (1 / sxx + share ** 2 * (1 / k + mx ** 2 / sxx) + 2 * share * mx / sxx)) ** 0.5 / own
+    return {"share": round(share, 2), "low": round(max(share - error, 0), 2), "high": round(share + error, 2), "readings": k}
+
+
+@dataclass
+class Attack:
+    name: str
+    normal: float            # damage of one use
+    ambush: float            # damage of one Ambushing use, before Darkness and Shades
+    time: float
+    ambush_time: float
+    cost: float = 0
+    melee: bool = True
+    leech: float = 0         # mana per second while attacking with it
+    dash: bool = False       # its Final Strike is a dash all Shades repeat at full damage (Shadow Assault)
+    dash_damage: float = 0
+    dash_ambush: float = 0
+    dash_time: float = 0
+    finals: int = 1
+    impales: float = 0       # Impales of one use on an Engulfed target: 1 Darkness each
+    engulfs: float = 0       # seconds of Engulfed in Darkness
+    torture: bool = False
+
+
+@dataclass
+class Vanish:
+    """A skill that puts you into Stealth."""
+    name: str
+    time: float
+    cooldown: float
+    uses: int
+    cost: float
+    darkness: float          # gained on entering (Conceal)
+    shade: float             # lifetime of the Shade it leaves
+
+
+@dataclass
+class Fighter:
+    attacks: list
+    vanish: list
+    max_darkness: float
+    darkness_regen: float
+    more_per_darkness: float  # 0.02 x (1 + increased amount consumed)
+    shade_limit: int
+    shade_time: float
+    mana: float
+    mana_regen: float
+    eclipse: dict | None = None   # time, cost, delay (s before the drain), drain (per second), glory
+    notes: list = field(default_factory=list)
+
+
+def _uses(skill: dict, part: dict) -> int:
+    return round((part["normal"].get("uses") or 1) * (2 if any(s.startswith("Second Wind") for s in skill["supports"]) else 1))
+
+
+def fighter(data: dict, build: dict, text: dict) -> Fighter:
+    """The build in the terms of the simulation. data: combat.lua, build: analyse.lua, text: knowledge.lua."""
+    f = analysis.Facts(build, text)
+    info = {s["name"]: s for s in f.skills}
+    dual = data["dualWield"]
+    c = text["constants"]
+    plain = next((p["normal"]["speed"] for s in data["skills"] if s["name"] == "Dagger Stab" for p in s["parts"]), 0) / (1.3 if dual else 1) or 1.75
+    longer = 1 + analysis._sum([x for x in f.lines if not analysis.CONDITION.search(x["text"])], r"(\d+)% increased Shade duration") / 100
+    base_life = c["BaseShadeLifetimeMs"] / 1000
+    crit, effect, regen, eclipse = 0, 0, analysis._sum(f.lines, r"Regenerate (\d+) Darkness per second"), None
+    effect_lines = analysis._sum(f.lines, r"consuming (\d+)% increased amount of Darkness")
+    attacks, vanish = [], []
+    for s in data["skills"]:
+        fact, own = info.get(s["name"]) or {}, [p for p in s["parts"] if p["own"]]
+        if not own:
+            continue
+        first, stats = own[0], own[0]["stats"]
+        shade_time = base_life * longer * (1.35 if "Prolonged Duration II" in s["supports"] else 1)
+        if s["name"] == "Grim Bargain":
+            effect = stats.get("skill_buff_grants_skills_count_as_consuming_darkness_amount_+%", 0)
+            grim = stats.get("skill_buff_grants_base_darkness_regeneration_per_minute_if_have_crit_recently", 180) / 60
+            crit = max((p["normal"]["crit"] for x in data["skills"] for p in x["parts"]), default=0) / 100
+            regen += grim * (1 - (1 - crit) ** (4 * plain))  # needs a critical Hit in the last 4 seconds
+            continue
+        if s["name"] == "Eclipse":
+            rate = first["normal"].get("castRate") or 1.33
+            eclipse = {"time": 1 / rate, "cost": first["normal"]["cost"], "glory": stats.get("active_skill_requires_X_glory", 100),
+                       "delay": stats.get("eclipse_duration_until_darkness_drain_starts_ms", 3000) / 1000,
+                       "drain": stats.get("eclipse_base_darkness_drain_per_minute", 438) / 60}
+            continue
+        if fact.get("stealth"):
+            if not first["normal"].get("cooldown"):
+                continue  # Duplicity waits for an enemy Hit: not part of the simulation
+            rate = first["normal"].get("castRate") or plain * (1 + (fact["gem"].get("attackSpeed") or 0) / 100)
+            conceal = 10 if "Conceal" in s["supports"] else 0
+            vanish.append(Vanish(s["name"], 1 / rate, first["normal"]["cooldown"], _uses(s, first), first["normal"]["cost"], conceal, shade_time if fact.get("shade") else 0))
+            continue
+        if not fact.get("attack") or fact.get("trap") or s["name"] == "Blade Vortex" or first["normal"].get("cooldown") or not first["normal"]["speed"]:
+            continue
+
+        def damage(part: dict, how: str) -> float:
+            both = dual and "display_skill_hits_with_both_weapons_when_dual_wielding" in part["stats"]
+            return part[how]["perUse"] * (2 if both else 1)
+        ambushing = next((p for p in own if p["label"] == "Ambushing"), first)
+        if s["name"] == "Dagger Stab" and dual:  # "When Ambushing, both weapons Hit separately with 30 % less damage"
+            amb = first["ambush"]["perUse"] * 2 * 0.7
+        else:
+            amb = damage(ambushing, "ambush")
+        a = Attack(s["name"], damage(first, "normal"), amb, 1 / first["normal"]["speed"], 1 / ambushing["ambush"]["speed"], first["normal"]["cost"],
+                   fact.get("melee", False), first["normal"]["leech"], torture="Dark Torture" in s["supports"])
+        if fact.get("impales"):
+            count = next((float(m.group(1)) for p in fact["gem"]["parts"] for x in p["lines"] if (m := re.search(r"Fires (\d+) Projectiles", x))), 1)
+            a.impales = count * (1.35 if dual and s["name"] == "Ethereal Knives" else 1)
+        if fact.get("engulfs"):
+            a.engulfs = next((p["normal"].get("duration") for p in s["parts"] if p["label"] == "Grasp of Darkness"), None) or 6
+        dash = next((p for p in s["parts"] if "skill_duplicants_ignore_inherent_damage_penalty" in p["stats"]), None)
+        if dash:
+            a.dash, a.dash_damage, a.dash_ambush, a.dash_time = True, damage(dash, "normal"), damage(dash, "ambush"), 1 / dash["normal"]["speed"]
+            a.finals = 2 if any(x.startswith("Crescendo") for x in s["supports"]) else 1
+        attacks.append(a)
+    best_level = analysis._sum(f.lines, r"^\+(\d+) to Maximum Darkness")
+    notes = [f"not counted: {x}" for x in data.get("ambushLinesNotCounted") or []]
+    if "Duplicity" in f.names:
+        notes.append("not counted: Duplicity (needs an enemy Hit)")
+    if "Into the Shadows" in f.nodes:
+        notes.append("not counted: Into the Shadows (needs an enemy Hit)")
+    return Fighter(attacks, vanish, c["BaseMaximumDarkness"] + best_level, regen, c["BaseMoreDamagePerDarkness"] / 100 * (1 + (effect + effect_lines) / 100),
+                   int(f.shade_limit), base_life * longer, data["stats"]["mana"], data["stats"]["manaRegen"], eclipse, notes)
+
+
+def report(data: dict, build: dict, text: dict) -> dict:
+    """What the tool shows: the result of fight() with the limits of the simulation."""
+    if build["class"] not in analysis.CLASSES:
+        return {"error": f"The simulated fight only covers the {', '.join(analysis.CLASSES)} so far; this character is a {build['class']}."}
+    f = fighter(data, build, text)
+    if not f.attacks or not (f.vanish or f.eclipse or any(x.dash or x.torture for x in f.attacks)):
+        return {"error": "The simulated fight only covers Darkness, Ambush and Shades, and this build uses none of them. Blade Vortex, Poison and Traps are not simulated."}
+    r = fight(f)
+    o = r["order"]
+    return {
+        "simulated_dps": {"careful": r["low"], "best_case": r["high"]},
+        "meaning": f"own simulation of {SECONDS} s against one boss, attacking all the time; NOT Path of Building. Good for comparing, not as a promise",
+        "path_of_building": f"{r['plain']['skill']} alone: {r['plain']['dps']} DPS without Ambush, Darkness and Shades",
+        "best_order_found": f"{o['filler']} all the time; enter Stealth at {100 * o['threshold']:.0f} % Darkness and Ambush with {o['ambush']}"
+                            + (f"; {o['refill']} on the Engulfed boss to refill Darkness" if o["refill"] else "")
+                            + (f"; Eclipse as soon as Glory is full, with at least {o['eclipse_shades']} Shades" if f.eclipse else ""),
+        "damage_from_careful_and_best": r["from"], "in_60_seconds": r["per_minute"],
+        "percent_change_without": r["without"],
+        "open_questions_percent": r["open_questions"], "other_orders": r["alternatives"],
+        "first_seconds": [f"{x['t']} s {x['what']}: {x['damage']} damage, {x['darkness']} Darkness, {x['shades']} Shades" for x in r["log"][:16]],
+        "not_counted": [x.removeprefix("not counted: ") for x in f.notes] + ["Bleeding, Poison, Impale damage, Volatile Shades, '% increased damage with Shades'", "movement and dodging",
+            "enemy armour holds back small Hits more than large ones: with weak weapons Ambushes are worth more, and Shade copies less, than shown"],
+    }
+
+
+def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: list | None = None, switches: frozenset = frozenset()) -> dict:
+    """Plays one order. switches: mechanics to leave out ("stealth", "darkness", "shades", "eclipse"), to see what each adds."""
+    by = {x.name: x for x in f.attacks}
+    filler, striker = by[order["filler"]], by[order["ambush"]]
+    refill = by.get(order.get("refill") or "")
+    free = max((x for x in f.attacks if x.cost == 0), key=lambda x: x.normal / x.time, default=None)
+    t, darkness, glory, mana, engulfed, combo = 0.0, 0.0, 0.0, f.mana, 0.0, 0
+    shades: list = []                                       # times at which they expire
+    waiting = {v.name: [] for v in f.vanish}                # remaining cooldowns; only the first one runs
+    ec_end, ec_since, last = False, 0.0, None
+    total = {"attacks": 0.0, "ambush": 0.0, "shades": 0.0, "eclipse": 0.0}
+    count = {"ambushes_from_stealth": 0, "attacks_during_eclipse": 0, "eclipses": 0, "eclipse_seconds": 0.0, "no_mana": 0, "darkness_spent": 0.0, "dark_torture": 0}
+    shade_on, dark_on = "shades" not in switches, "darkness" not in switches
+
+    def gain(x: float):
+        nonlocal darkness, glory
+        if ec_end:
+            darkness = min(darkness + 0.2 * x, f.max_darkness)
+            return  # no Glory while Eclipse is active
+        room = f.max_darkness - darkness
+        if f.eclipse:
+            glory = min(glory + (x if a["glory_when_full"] else min(x, room)), f.eclipse["glory"])
+        darkness += min(x, room)
+
+    def drain(since: float) -> float:
+        """Darkness Eclipse has drained after this many seconds: the rate grows by its base every second."""
+        x, out, step = since - f.eclipse["delay"], 0.0, 1
+        while x > 0:
+            out += f.eclipse["drain"] * step * min(x, 1)
+            x, step = x - 1, step + 1
+        return out
+
+    def wait(dt: float, leech: float = 0, stealth: bool = False):
+        nonlocal t, mana, darkness, ec_end, ec_since, shades
+        t += dt
+        gain(f.darkness_regen * dt)
+        mana = min(mana + (f.mana_regen + leech) * dt, f.mana)
+        if not stealth:                                     # cooldowns stand still in Stealth
+            for v in f.vanish:
+                left, q = dt, waiting[v.name]
+                while q and left > 0:
+                    run = min(left, q[0])
+                    q[0] -= run
+                    left -= run
+                    if q[0] <= 1e-9:
+                        q.pop(0)
+        if ec_end:
+            before = drain(ec_since)
+            ec_since += dt
+            darkness -= drain(ec_since) - before
+            count["eclipse_seconds"] += dt
+            shades = [x + dt for x in shades]               # Shades do not expire
+            if darkness <= 0:
+                darkness, ec_end = 0.0, False
+        shades = [x for x in shades if x > t]
+
+    def add_shade(life: float):
+        if life and shade_on:
+            shades.append(t + life * a["shades_live"])
+            shades.sort()
+            del shades[:-f.shade_limit]
+
+    def say(what: str, dmg: float = 0):
+        if log is not None:
+            log.append({"t": round(t, 1), "what": what, "damage": round(dmg), "darkness": round(darkness), "shades": len(shades), "glory": round(glory), "mana": round(mana)})
+
+    def hit(x: Attack, ambushing: bool, spent: float, where: str) -> float:
+        """Damage of one use at this moment, split into your own part and the Shades'."""
+        nonlocal combo, engulfed
+        more = 1 + spent * f.more_per_darkness if dark_on else 1
+        own = copies = 0.0
+        if x.dash:
+            final = ambushing or combo % (2 + x.finals) >= 2
+            if final:
+                add_shade(f.shade_time)
+                each = (x.dash_ambush if ambushing else x.dash_damage) * more
+                own, copies = each, each * max(len(shades) - 1, 0) * a["dash_copies"]
+                if a["third_strike"] and not ambushing and combo % (2 + x.finals) == 2:
+                    own += x.normal * 2
+            else:
+                own = x.normal * (2 if combo % (2 + x.finals) == 0 else 1)
+            combo = combo if ambushing else combo + 1
+        else:
+            own = (x.ambush if ambushing else x.normal) * more
+            if ambushing and x.melee:
+                copies = own * SHADE_COPY * len(shades) * a["reach"]
+        if x.engulfs:
+            engulfed = t + x.engulfs
+        if x.impales and engulfed > t:
+            gain(x.impales * a["impales"])
+        total["eclipse" if where == "eclipse" else ("ambush" if ambushing else "attacks")] += own + (copies if where == "eclipse" else 0)
+        if where != "eclipse":
+            total["shades"] += copies
+        return own + copies
+
+    def use_time(x: Attack, ambushing: bool) -> float:
+        if x.dash and (ambushing or combo % (2 + x.finals) >= 2):
+            return x.dash_time
+        return x.ambush_time if ambushing else x.time
+
+    for _ in range(STEP_LIMIT):
+        if t >= seconds:
+            break
+        can_vanish = [v for v in f.vanish if "stealth" not in switches and len(waiting[v.name]) < v.uses and mana >= v.cost]
+        if ec_end:
+            x = striker if mana >= striker.cost else free or striker
+            if last != x.name:
+                wait(a["pause"])
+            mana -= x.cost
+            wait(use_time(x, True), x.leech)
+            say(f"{x.name} (Eclipse)", hit(x, True, f.max_darkness, "eclipse"))
+            count["attacks_during_eclipse"] += 1
+            last = x.name
+            continue
+        if f.eclipse and "eclipse" not in switches and glory >= f.eclipse["glory"] and darkness >= 0.9 * f.max_darkness and mana >= f.eclipse["cost"] \
+                and len(shades) >= min(order["eclipse_shades"], f.shade_limit if shade_on else 0):
+            mana -= f.eclipse["cost"]
+            wait(f.eclipse["time"] + a["pause"])
+            glory, ec_end, ec_since = 0.0, True, 0.0
+            count["eclipses"] += 1
+            say("Eclipse")
+            last = "Eclipse"
+            continue
+        # Glory is ready: do not spend the Darkness Eclipse needs
+        saving = f.eclipse and "eclipse" not in switches and glory >= f.eclipse["glory"]
+        if can_vanish and not saving and darkness >= order["threshold"] * f.max_darkness - max(v.darkness for v in can_vanish):
+            v = max(can_vanish, key=lambda v: v.darkness)
+            mana -= v.cost
+            wait(v.time + a["pause"])
+            waiting[v.name].append(v.cooldown)
+            add_shade(v.shade)
+            gain(v.darkness)
+            x = striker if mana >= striker.cost else free or striker
+            mana -= x.cost
+            wait(use_time(x, True) + a["pause"], x.leech, stealth=True)
+            spent, darkness = darkness, 0.0
+            count["ambushes_from_stealth"] += 1
+            count["darkness_spent"] += spent
+            say(f"{v.name} > {x.name}", hit(x, True, spent, "ambush"))
+            last = x.name
+            continue
+        if refill and engulfed > t + refill.time and darkness <= f.max_darkness - refill.impales * a["impales"] and mana >= refill.cost:
+            x = refill
+        else:
+            x = filler
+        if mana < x.cost:
+            count["no_mana"] += 1
+            if free:
+                x = free
+            else:
+                wait(0.1)
+                continue
+        if last != x.name:
+            wait(a["pause"])
+        mana -= x.cost
+        torture = x.torture and darkness >= 30 and dark_on
+        wait(use_time(x, torture), x.leech)
+        spent = 0.0
+        if torture:
+            darkness, spent = darkness - 30, 30 * 0.7
+            count["dark_torture"] += 1
+        say(x.name, hit(x, torture, spent, "ambush" if torture else "attacks"))
+        last = x.name
+    dps = {k: v / t for k, v in total.items()}
+    return {"dps": sum(dps.values()), "from": dps, **count, "seconds": t}
+
+
+def orders(f: Fighter) -> list[dict]:
+    """The simple orders to try. filler: used between Ambushes; refill: Impales an Engulfed boss for Darkness."""
+    melee = [x for x in f.attacks if x.melee] or f.attacks
+    refills = [None] + [x.name for x in f.attacks if x.impales and any(y.engulfs for y in f.attacks)]
+    return [{"filler": a.name, "ambush": b.name, "refill": r, "threshold": h, "eclipse_shades": e} for a, b, r, h, e in itertools.product(
+        f.attacks, melee, refills, (0.0, 0.4, 0.7, 1.0) if f.vanish else (1.0,), (0, f.shade_limit) if f.eclipse else (0,)) if r != a.name]
+
+
+def fight(f: Fighter) -> dict:
+    """The best order, its damage in both runs, and what each mechanic and each open question is worth."""
+    if not f.attacks:
+        raise ValueError("The build has no dagger attack this simulation can use.")
+    careful, best = assumptions(False), assumptions(True)
+    # Equal results: the first one, which is the simpler order
+    scored = [(round(simulate(f, o, careful)["dps"] * simulate(f, o, best)["dps"]), -i, o) for i, o in enumerate(orders(f))]
+    order = max(scored, key=lambda x: x[:2])[2]
+    log: list = []
+    low, high = simulate(f, order, careful, log=log), simulate(f, order, best)
+    middle = (low["dps"] + high["dps"]) / 2
+    without = {}
+    for name in ("stealth", "eclipse", "darkness", "shades"):
+        if (name == "eclipse" and not f.eclipse) or (name == "stealth" and not f.vanish):
+            continue
+        s = frozenset([name])
+        # Without the mechanic you would play differently: take the best order again
+        mid = max((simulate(f, o, careful, switches=s)["dps"] + simulate(f, o, best, switches=s)["dps"]) / 2 for o in orders(f))
+        without[name] = round(100 * (mid / middle - 1))
+    plain = max(f.attacks, key=lambda x: x.normal / x.time)
+    spread = {}
+    for key, lo, hi, text in _assumptions():
+        other = simulate(f, order, {**careful, key: hi})["dps"]
+        spread[text] = round(100 * (other / low["dps"] - 1))
+    ranking = {}
+    for score, _, o in sorted(scored, reverse=True, key=lambda x: x[0]):
+        ranking.setdefault((o["filler"], o["ambush"]), round(score ** 0.5))
+    return {
+        "low": round(low["dps"]), "high": round(high["dps"]), "order": order, "log": log,
+        "plain": {"skill": plain.name, "dps": round(plain.normal / plain.time)},
+        "from": {k: [round(low["from"][k]), round(high["from"][k])] for k in low["from"]},
+        "per_minute": {k: [round(low[k], 1), round(high[k], 1)] for k in ("ambushes_from_stealth", "eclipses", "attacks_during_eclipse", "eclipse_seconds",
+                                                                         "dark_torture", "no_mana", "darkness_spent")},
+        "without": without, "open_questions": dict(sorted(spread.items(), key=lambda x: -abs(x[1]))),
+        "alternatives": [{"between": k[0], "ambush": k[1], "dps_about": v} for k, v in list(ranking.items())[:4]], "notes": f.notes,
+    }
+
+
+if __name__ == "__main__":  # python -m poe2_assistant.combat 1:2.1 2:4.3 3:6.0   (Shades that dashed : % of the boss's life lost)
+    import sys
+    try:
+        print(json.dumps(copies_from([(int(n), float(y)) for n, y in (x.replace(",", ".").split(":") for x in sys.argv[1:])])))
+    except ValueError as e:
+        sys.exit(str(e))

@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 from poe2_assistant import agent, config  # noqa: E402
 from poe2_assistant.tools import Toolbox  # noqa: E402
 
-NEW = ("look_up_mechanic", "estimate_mechanic", "analyse_build")
+NEW = ("look_up_mechanic", "estimate_mechanic", "analyse_build", "simulate_fight")
 
 
 def grade(entry: dict, answer: str) -> bool:
