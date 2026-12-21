@@ -18,7 +18,7 @@ The rules below apply to both. Answer in the user's language. The repository its
 - **Do not assume PoE1 mechanics.** Check mechanics in PoB's data (`pob/src/Data/`, e.g. `ModItem.lua`, `Bases/`, `ModRunes.lua`, `Gems.lua`) or on poe2db.tw, and name the source.
 - **Do not change the character's build file without asking.** Put your own scripts in a scratch folder, not in `src/` or the character folder.
 - **Do not edit Path of Building** under `pob/`. The tool only calls it. `setup.cmd` replaces that folder on updates.
-- **Character data stays local.** `characters/`, `config.toml`, `tls/` and the PoB login must never be committed. They are in `.gitignore`. Keep the player's name, character names, account and local paths out of code, docs, commits and issues.
+- **Character data stays local.** `characters/`, `config.toml`, `tls/`, `private/` (local extensions of an install, served under `/private/`) and the PoB login must never be committed. They are in `.gitignore`. Keep the player's name, character names, account and local paths out of code, docs, commits and issues.
 - **Ask before big decisions:** a respec, an expensive purchase, or risky crafting on a good item (Chaos or Annulment Orbs). Give a recommendation with the trade-off.
 - **When you were wrong, say so openly** and recalculate. Do not quietly change the numbers.
 - **Treat guides and commercial sites as hints.** Check their claims against the build and the game data before changing a plan. Mark prices from sites that sell currency or boosting as rough.

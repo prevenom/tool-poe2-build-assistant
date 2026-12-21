@@ -24,7 +24,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import builds, history, pob
+from . import builds, config, history, pob
 from .__main__ import build_xml, character_settings, read_notes
 from . import importer, poe_api, updater
 from .agent import Assistant, from_trade_site
@@ -32,6 +32,9 @@ from .tools import (Toolbox, condense_comparison, condense_overview, condense_pa
                     is_endgame, weak_spots)
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
+# Local extensions of this install (e.g. stream overlays): files in <tool>/private/ are served under /private/.
+# The folder is in .gitignore and never part of the repository or an update.
+PRIVATE = os.path.join(config.REPO, "private")
 NAME = re.compile(r"^[\w\- ]{1,64}$")
 
 
@@ -295,9 +298,12 @@ def make_handler(app: App):
             raise LookupError("Not found.")
 
         def _static(self, path: str):
+            root = WEB
+            if path == "/private" or path.startswith("/private/"):
+                root, path = PRIVATE, path[len("/private"):]
             rel = "index.html" if path in ("/", "") else path.lstrip("/")
-            f = os.path.normpath(os.path.join(WEB, rel))
-            if not f.startswith(WEB + os.sep) or not os.path.isfile(f):
+            f = os.path.normpath(os.path.join(root, rel))
+            if not f.startswith(root + os.sep) or not os.path.isfile(f):
                 return self._send(404, b"not found", "text/plain")
             with open(f, "rb") as fh:
                 body = fh.read()

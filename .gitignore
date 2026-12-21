@@ -18,6 +18,9 @@ __pycache__/
 python/
 pob/
 
+# Local extensions of this install (e.g. stream overlays), served under /private/
+private/
+
 # Written by the updater
 .tool-version
 pob.old/

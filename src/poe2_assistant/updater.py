@@ -208,7 +208,7 @@ def check_and_update(pob: str, log=print, build=None) -> dict:
 TOOL_REPO = "prevenom/tool-poe2-build-assistant"
 TOOL_BRANCH = "main"
 # Never replaced by an update: settings, personal data and what setup installed
-TOOL_KEEP = {".git", ".tool-version", "config.toml", "characters", "tls", "python", "pob", "pob.old"}
+TOOL_KEEP = {".git", ".tool-version", "config.toml", "characters", "tls", "python", "pob", "pob.old", "private"}
 tool_status = {"state": "idle", "current": None, "latest": None, "checked": None, "updated": None, "message": None,
                "restarting": False}
 _tool_lock = threading.Lock()
