@@ -27,6 +27,7 @@ import time
 import urllib.request
 import zipfile
 
+from . import exchange
 from . import pob as pob_calls
 from .config import REPO as TOOL_ROOT
 
@@ -208,7 +209,7 @@ def check_and_update(pob: str, log=print, build=None) -> dict:
 TOOL_REPO = "prevenom/tool-poe2-build-assistant"
 TOOL_BRANCH = "main"
 # Never replaced by an update: settings, personal data and what setup installed
-TOOL_KEEP = {".git", ".tool-version", "config.toml", "characters", "tls", "python", "pob", "pob.old", "private"}
+TOOL_KEEP = {".git", ".tool-version", "config.toml", "characters", "tls", "python", "pob", "pob.old", "private", "ee2"}
 tool_status = {"state": "idle", "current": None, "latest": None, "checked": None, "updated": None, "message": None,
                "restarting": False}
 _tool_lock = threading.Lock()
@@ -360,7 +361,7 @@ def restart(root: str = TOOL_ROOT) -> bool:
 
 
 def run_in_background(pob: str, on_update=None, log=print, update_pob=True, update_tool=True,
-                      can_restart=True, build=None) -> threading.Thread:
+                      can_restart=True, build=None, update_exchange=True) -> threading.Thread:
     """Checks now and then every CHECK_EVERY seconds. After a tool update the assistant restarts (if it runs on
     its standard port; otherwise it says that a restart is needed); after a PoB update on_update is called.
     build() returns (build XML, quests.json) of a character for the test calculations, or None."""
@@ -378,6 +379,11 @@ def run_in_background(pob: str, on_update=None, log=print, update_pob=True, upda
                 check_and_update(pob, log, build)
                 if on_update and status.get("updated") and status.get("current") != before:
                     on_update()
+            if update_exchange:
+                try:
+                    exchange.update(log=log)
+                except Exception as e:  # offline, GitHub not reachable: the installed version stays
+                    log(f"Exiled Exchange 2 was not updated: {e}")
             time.sleep(CHECK_EVERY)
     t = threading.Thread(target=loop, name="updater", daemon=True)
     t.start()

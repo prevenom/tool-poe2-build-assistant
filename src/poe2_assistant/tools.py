@@ -7,7 +7,7 @@ import json
 import os
 import re
 
-from . import history, pob
+from . import exchange, history, pob
 from .plan import Plan, PlanError, checks as plan_checks, progress
 
 TOOLS = [
@@ -1125,7 +1125,11 @@ class Toolbox:
             a["base"] = mods["base"]
             craft = (mods, pob.craft(self.pob_path, self.build_xml, "evaluate", a, config=self.config))
         ov = self.overview()
-        return condense_trade_filter(needs, craft, ov.get("level") or 0, is_endgame(ov))
+        out = condense_trade_filter(needs, craft, ov.get("level") or 0, is_endgame(ov))
+        for k in ("keep_from_worn_item", "weighted_sum_damage", "weighted_sum_defence"):
+            for x in out.get(k) or []:  # needs the stat list of Exiled Exchange 2; unchanged without it
+                x["stat"] = exchange.mark_local(x["stat"], slot, out.get("item_class"))
+        return out
 
     def overview(self) -> dict:
         if self._overview is None:

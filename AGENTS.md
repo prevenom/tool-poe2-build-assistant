@@ -13,11 +13,11 @@ The rules below apply to both. Answer in the user's language. The repository its
 
 ## Ground rules
 
-- **No automated trading.** Do not search the trade site or its API, do not send whispers and do not build lists of sellers. You may describe what to search for: filter values, minimum rolls, level and attribute limits. The user searches and buys by hand, per GGG's terms of service.
+- **No automated trading.** Do not search the trade site or its API, do not send whispers and do not build lists of sellers. You may describe what to search for: filter values, minimum rolls, level and attribute limits. The user searches and buys by hand, per GGG's terms of service. If the player installed Exiled Exchange 2, they price check there themselves; do not drive it for them.
 - **Numbers come from PoB, not from memory.** Use the tool, or PoB through the tool, for every number you give. If something cannot be calculated, say so and give a range or a way to test it in game.
 - **Do not assume PoE1 mechanics.** Check mechanics in PoB's data (`pob/src/Data/`, e.g. `ModItem.lua`, `Bases/`, `ModRunes.lua`, `Gems.lua`) or on poe2db.tw, and name the source.
 - **Do not change the character's build file without asking.** Put your own scripts in a scratch folder, not in `src/` or the character folder.
-- **Do not edit Path of Building** under `pob/`. The tool only calls it. `setup.cmd` replaces that folder on updates.
+- **Do not edit Path of Building** under `pob/` or Exiled Exchange 2 under `ee2/`. The tool only calls it. `setup.cmd` replaces that folder on updates.
 - **Character data stays local.** `characters/`, `config.toml`, `tls/`, `private/` (local extensions of an install, served under `/private/`) and the PoB login must never be committed. They are in `.gitignore`. Keep the player's name, character names, account and local paths out of code, docs, commits and issues.
 - **Ask before big decisions:** a respec, an expensive purchase, or risky crafting on a good item (Chaos or Annulment Orbs). Give a recommendation with the trade-off.
 - **When you were wrong, say so openly** and recalculate. Do not quietly change the numbers.
@@ -36,6 +36,7 @@ Windows 10 or 11 only (Path of Building's runtime is a Windows DLL). Run every c
 
    It installs, inside the folder: an embedded Python (`python\`), the latest Path of Building release (`pob\`), and `config.toml`. It also installs Ollama for the Windows user and downloads a language model that fits the graphics card (up to about 20 GB). Options:
    - `-SkipOllama`: no Ollama and no model. Use this when you, the agent, do the talking: every calculation works without Ollama; only the built-in chat needs it.
+   - `-ExiledExchange`: also Exiled Exchange 2, a separate price checker (see the README). Only when the player asks for it, and tell them about the risk named there.
    - `-PobDev`: Path of Building's development branch instead of its release.
    - `-Model <name>`, `-Language English|German`, `-Autostart`.
 
@@ -76,6 +77,7 @@ Every number comes from Path of Building through the tool. A call reloads the bu
 | `GET /api/c/<name>/overview` | Stats, damage per skill, configuration, weak spots, mechanics PoB does not calculate |
 | `GET /api/c/<name>/history` | Snapshots of the build over time, with what changed |
 | `POST /api/c/<name>/compare` with `{"text": "<item text>", "slot": "auto"}` | The item compared with the worn one: damage, EHP, all resistances, attributes, skills lost or gained, value at full quality, and whether to use, craft or sell it |
+| `GET /api/ee2`, `POST /api/ee2/start` | Exiled Exchange 2: installed, version, running; start it |
 | `GET /api/c/<name>/slots` | Per slot: resistances, attributes, life, EHP and damage with that slot empty (the minimum a replacement must bring) |
 | `GET /api/c/<name>/tradefilter?slot=<slot>` | Filter values for the player's own trade search in one slot |
 | `GET /api/c/<name>/passives?max_points=4` | Best reachable passives per point (up to 8 points) |

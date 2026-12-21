@@ -24,7 +24,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import builds, config, history, pob
+from . import builds, config, exchange, history, pob
 from .__main__ import build_xml, character_settings, read_notes
 from . import importer, poe_api, updater
 from .agent import Assistant, from_trade_site
@@ -164,6 +164,11 @@ def make_handler(app: App):
                     else:
                         name = builds.add_character(app.cfg, str(body.get("name") or ""), str(body.get("build") or ""))
                     return self._json({"created": name, "characters": app.names()})
+                if path == "/api/ee2" and method == "GET":
+                    return self._json(exchange.info())
+                if path == "/api/ee2/start" and method == "POST":
+                    self._body()
+                    return self._json(exchange.start())
                 if path == "/api/builds":
                     linked = {}
                     for n in app.names():
@@ -471,11 +476,12 @@ def serve(cfg, host: str = "127.0.0.1", port: int = 8766) -> None:
     updater.tool_status["current"] = updater.tool_version()  # the page reloads when this changes after an update
     if os.path.isfile(os.path.join(cfg.pob_path, ".version")):
         updater.status["current"] = updater.current_version(cfg.pob_path)
-    if cfg.update_pob or cfg.update_tool:
+    if cfg.update_pob or cfg.update_tool or cfg.update_exchange:
         # Game data comes from Path of Building, and the tool itself from GitHub: keep both current
         # (checks now and every few hours). restart.cmd only knows the standard port.
         updater.run_in_background(cfg.pob_path, on_update=app.forget_all, update_pob=cfg.update_pob,
-                                  update_tool=cfg.update_tool, can_restart=port == 8766, build=app.probe_build)
+                                  update_tool=cfg.update_tool, can_restart=port == 8766, build=app.probe_build,
+                                  update_exchange=cfg.update_exchange)
     shown = "127.0.0.1" if host in ("0.0.0.0", "") else host
     print(f"PoE2 build assistant: http://{shown}:{port}" + (f"  and  https://{shown}:{port}" if httpd.tls else "")
           + "  (Ctrl+C to stop)")

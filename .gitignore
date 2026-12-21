@@ -17,6 +17,7 @@ __pycache__/
 # Installed by setup.ps1
 python/
 pob/
+ee2/
 
 # Local extensions of this install (e.g. stream overlays), served under /private/
 private/

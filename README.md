@@ -7,6 +7,8 @@ as a tool. So the numbers always come from PoB, never from the model's memory.
 
 > Status: version 0.7.1. Build overview, character import, item comparison and crafting, passive points and respec, support gems, the upgrade plan and a browser UI with the passive tree work.
 
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
 ## Purpose
 
 For players who want to make build decisions with real numbers without operating PoB by hand every time:
@@ -15,6 +17,7 @@ For players who want to make build decisions with real numbers without operating
 - Use, craft or sell: a pasted item's modifiers are recognised with tier (and the best tier its item level allows), prefix or suffix, and free slots. The tool shows what the best modifier for each free slot would add, the weakest modifier to replace, and how many top-tier modifiers it has. It knows no prices: for selling it points to the trade site, where you search yourself.
 - What a replacement needs: for every equipped slot, the resistances and attributes the build would miss with that slot empty (the minimum a replacement must bring, e.g. for a trade search), and the life, EHP and damage the item carries
 - Trade filter per slot: item class, maximum level and attribute requirements, minimum resistances and attributes (as the trade site's pseudo stats), what to keep from the worn item (life, movement speed, …) and weights for two weighted sums (damage and defence) of the most valuable modifiers, to copy as text. The tool never searches the trade site: you search and buy yourself
+- Price check (optional): [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2), a separate program, shown inside the tool; see [Exiled Exchange 2](#exiled-exchange-2-optional)
 - Paste a jewel → tried in every jewel socket of the passive tree that is allocated or a few points away (path included)
 - Summarise the build and point out weaknesses. The overview lists mechanics of the build that PoB does not calculate (Ambush, Darkness, Stealth, Jagged Edge shards and others), so they are not missing from the number unnoticed
 - Realistic conditions: if the main skill crits so often that 4 seconds without a crit are rare (25 % or less), the tool switches PoB's "Have you Crit Recently?" on and says so, because bonuses for "no Critical Hit recently" would otherwise be counted as always active
@@ -66,6 +69,7 @@ User ── question / item text ──▶ agent.py ──▶ Ollama (language m
 | `src/poe2_assistant/builds.py` | Character folders and build files |
 | `src/poe2_assistant/poe_api.py`, `importer.py` | Character import from the Path of Exile API with PoB's login |
 | `src/poe2_assistant/updater.py` | Updates the installed Path of Building and the tool itself |
+| `src/poe2_assistant/exchange.py` | Exiled Exchange 2 as an optional companion: install, start, its stat list |
 | `src/poe2_assistant/history.py` | Build history (a snapshot whenever the build file changed) |
 | `src/poe2_assistant/agent.py` | Conversation loop with Ollama, system prompt, item detection |
 | `src/poe2_assistant/tools.py` | Tools for the model; condenses PoB's results |
@@ -117,6 +121,16 @@ fixes that are not released yet; numbers can differ from the release), `-SkipOll
 Manual setup: copy `config.example.toml` to `config.toml`, point `[pob] path` to a Path of Building (PoE2)
 folder that contains `runtime\` and `src\`, and start with `PYTHONPATH=src python -m poe2_assistant --serve`
 (Python 3.11 or newer, no extra packages).
+
+### Exiled Exchange 2 (optional)
+
+`setup.cmd -ExiledExchange` adds [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT), the price checker many players know. It is used like Path of Building: its own program from its official releases (checked against the published checksum), in `ee2\`, nothing of it copied or rebuilt here.
+
+- The **Price check** view starts it (local port 8770) and shows its page: paste an item there. While it runs, its hotkeys and overlay work in the game too.
+- It serves a list of the trade site's stats. With it, the trade filter marks stats that exist twice as **(Local)** where the item has the local version (for example `+# to Armour (Local)` on boots). The list is kept after the first start.
+- It updates with the other updates, while it is not running; `[updates] exiled_exchange = false` turns that off.
+
+It queries the trade site through endpoints that Grinding Gear Games does not document. Such tools have been tolerated for years, but GGG does not approve any; you use it at your own risk. This tool itself sends no request to the trade site.
 
 ### Branches
 

@@ -114,7 +114,7 @@ textarea { resize: vertical; line-height: 1.4; }
 main.views { display: contents; }
 .view { grid-area: view; min-width: 0; min-height: 0; overflow: auto; display: none; padding: 8px 4px 24px; }
 body[data-v="overview"] #view-overview, body[data-v="items"] #view-items, body[data-v="gems"] #view-gems,
-body[data-v="plan"] #view-plan, body[data-v="quests"] #view-quests, body[data-v="craft"] #view-craft { display: block; }
+body[data-v="plan"] #view-plan, body[data-v="quests"] #view-quests, body[data-v="craft"] #view-craft, body[data-v="price"] #view-price { display: block; }
 
 .status { grid-area: status; display: flex; align-items: center; padding: 0 22px; border-radius: 999px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .status .grp { display: flex; align-items: baseline; gap: 8px; padding: 0 16px; border-left: 1px solid var(--line); }
@@ -487,3 +487,6 @@ kbd { font: 500 11px var(--ui); padding: 2px 6px; border-radius: 6px; background
 @media (prefers-contrast: more) {
   :root { --line: rgba(255, 255, 255, .22); --line-2: rgba(255, 255, 255, .34); --muted: rgba(242, 239, 232, .82); --glass-edge: 1px solid rgba(255, 255, 255, .35); }
 }
+
+/* Page of Exiled Exchange 2 inside the price check view */
+.ee2 { width: 100%; height: max(480px, calc(100vh - 230px)); border: 1px solid rgba(255, 255, 255, .12); border-radius: 18px; background: #16181d; }

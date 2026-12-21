@@ -22,6 +22,7 @@ class Config:
     tls_cert: str | None = None   # optional: certificate and key so the browser UI also answers https
     tls_key: str | None = None
     update_pob: bool = True       # keep the Path of Building that setup installed up to date (updater.py)
+    update_exchange: bool = True  # keep Exiled Exchange 2 up to date, if it was installed (exchange.py)
     update_tool: bool = True      # update the tool itself from GitHub and restart (updater.py)
 
 
@@ -62,6 +63,7 @@ def load(path: str | None = None) -> Config:
         tls_cert=_path(d.get("server", {}).get("tls_cert")),
         tls_key=_path(d.get("server", {}).get("tls_key")),
         update_pob=bool(d.get("updates", {}).get("pob", True)),
+        update_exchange=bool(d.get("updates", {}).get("exiled_exchange", True)),
         update_tool=bool(d.get("updates", {}).get("tool", True)),
     )
 

@@ -24,8 +24,10 @@ language = "English"
 # pob: the Path of Building that setup.cmd installed updates itself (game patches arrive that way).
 #      A PoB folder of your own is never touched.
 # tool: the assistant updates itself from GitHub and restarts. Your config.toml, characters and keys stay.
+# exiled_exchange: Exiled Exchange 2, only if you installed it (setup.cmd -ExiledExchange).
 # pob = true
 # tool = true
+# exiled_exchange = true
 
 [server]
 # Optional: certificate and private key (PEM) so the browser UI also answers https on the same port.
