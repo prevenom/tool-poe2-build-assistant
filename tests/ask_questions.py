@@ -1,6 +1,7 @@
 """Question catalogue: asks the local model and checks the answers for facts that are documented in the knowledge base.
 
     python tests/ask_questions.py <build.xml> [--without] [--only id,id] [--out answers.json]
+    python tests/ask_questions.py <folder from make_shadow_builds.py> --catalogue questions_builds.json
 
 --without leaves out the knowledge base, for a comparison before and after. Needs Ollama and Path of Building.
 The check is by patterns, so read the answers in --out before trusting a result.
@@ -18,7 +19,7 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 from poe2_assistant import agent, config  # noqa: E402
 from poe2_assistant.tools import Toolbox  # noqa: E402
 
-NEW = ("look_up_mechanic", "estimate_mechanic")
+NEW = ("look_up_mechanic", "estimate_mechanic", "analyse_build")
 
 
 def grade(entry: dict, answer: str) -> bool:
@@ -32,19 +33,20 @@ def main() -> int:
     ap.add_argument("build")
     ap.add_argument("--without", action="store_true")
     ap.add_argument("--only", default="")
+    ap.add_argument("--catalogue", default="questions_shadow.json", help="questions with a \"build\" use that file from the folder given")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
     cfg = config.load()
-    with open(os.path.join(ROOT, "tests", "questions_shadow.json"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "tests", a.catalogue), encoding="utf-8") as f:
         questions = [q for q in json.load(f) if not a.only or q["id"] in a.only.split(",")]
     if a.without:
         agent.TOOLS = [t for t in agent.TOOLS if t["function"]["name"] not in NEW]
-        agent.SYSTEM = "\n".join(x for x in agent.SYSTEM.splitlines() if not (x.startswith("- ") and any(n + " first" in x or n + ". Always" in x for n in NEW)))
+        agent.SYSTEM = "\n".join(x for x in agent.SYSTEM.splitlines() if not (x.startswith("- ") and any(n + end in x for n in NEW for end in (" first", ". Always", ". Report"))))
     results = []
     for q in questions:
         calls = []
         t = time.time()
-        bot = agent.Assistant(cfg.ollama_url, cfg.model, Toolbox(cfg.pob_path, a.build), language="English", log=calls.append)
+        bot = agent.Assistant(cfg.ollama_url, cfg.model, Toolbox(cfg.pob_path, os.path.join(a.build, q["build"] + ".xml") if q.get("build") else a.build), language="English", log=calls.append)
         try:
             answer = bot.ask(q["q"])
         except RuntimeError as e:

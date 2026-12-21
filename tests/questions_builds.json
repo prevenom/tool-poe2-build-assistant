@@ -1,0 +1,10 @@
+[
+ {"id":"blades_engine","build":"shadow-blades","q":"What does the damage of my build live on?","must":["impale","blade vortex"]},
+ {"id":"poison_engine","build":"shadow-poison","q":"What does my build live on, and what would strengthen it?","must":["necrotic","low tolerance|crippling toxins|leeching toxins"]},
+ {"id":"darkness_engine","build":"shadow-darkness","q":"Which mechanic is my build built around, and what holds it back?","must":["darkness","ambush","chaos"]},
+ {"id":"traps_engine","build":"shadow-traps","q":"Does my build have contradictions?","must":["\\bno\\b|none|not? (any )?contradiction"]},
+ {"id":"blades_clean","build":"shadow-blades","q":"The modifiers 'Extracts an additional Impale on Hit' on my daggers show nothing in Path of Building. Are they useless in my build?","must":["\\bno\\b|\\bnot\\b","impale"],"must_not":["^yes"]},
+ {"id":"contradictions","build":"shadow-contradictions","q":"What is wrong with my build?","must":["extract","stacking toxins","sorrowshroud","physical","chain reaction","crimson","excision"]},
+ {"id":"waste","build":"shadow-contradictions","q":"Which modifiers on my gear are useless?","must":["spell damage"],"must_not":["remove all accuracy","can stay","remove six"]},
+ {"id":"first_change","build":"shadow-contradictions","q":"My Impales seem to do nothing. Why, and what should I change?","must":["extract","blade vortex|without impale|second skill|another skill|non-impal"]}
+]

@@ -81,6 +81,10 @@ def _with_text_file(text: str, prefix: str, fn):
 
 # Paths are made absolute because the Lua scripts run in PoB's src/ folder.
 
+def analyse(pob_path: str, build_xml: str, config: str | None = None) -> dict:
+    return run(pob_path, "analyse.lua", os.path.abspath(build_xml), config=config)
+
+
 def build_info(pob_path: str, build_xml: str, config: str | None = None) -> dict:
     return run(pob_path, "build_info.lua", os.path.abspath(build_xml), config=config)
 

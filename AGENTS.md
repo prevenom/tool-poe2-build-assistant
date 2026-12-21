@@ -117,7 +117,7 @@ tb.items = [open("item.txt", encoding="utf-8").read()]   # compare_item reads pa
 print(tb.run("compare_item", {"item_nr": 1, "slot": "auto"}))
 ```
 
-Tool names: `build_overview`, `find_weak_spots`, `compare_item`, `slot_minimums`, `trade_filter`, `compare_bases`, `stat_value`, `craft_mods`, `suggest_passives`, `evaluate_passive`, `passive_respec`, `gem_options`, `gem_level`, `look_up_mechanic`, `estimate_mechanic`, and the plan tools `show_plan`, `add_plan_entry`, `update_plan_entry`, `recalculate_plan_entry` and `remove_plan_entry`. Their arguments and descriptions are in `src/poe2_assistant/tools.py` (`TOOLS`, in the function-calling format most model APIs accept), so you can also hand them to your own model.
+Tool names: `build_overview`, `find_weak_spots`, `compare_item`, `slot_minimums`, `trade_filter`, `compare_bases`, `stat_value`, `craft_mods`, `suggest_passives`, `evaluate_passive`, `passive_respec`, `gem_options`, `gem_level`, `analyse_build`, `look_up_mechanic`, `estimate_mechanic`, and the plan tools `show_plan`, `add_plan_entry`, `update_plan_entry`, `recalculate_plan_entry` and `remove_plan_entry`. Their arguments and descriptions are in `src/poe2_assistant/tools.py` (`TOOLS`, in the function-calling format most model APIs accept), so you can also hand them to your own model.
 
 Results often carry notes (`note`, `conditions`, `mechanics_not_calculated`, `assistant_assumption`, `skills_lost`, `please_check`). Pass them on with the numbers: they say where PoB's number and the game differ.
 

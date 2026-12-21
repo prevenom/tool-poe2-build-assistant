@@ -7,10 +7,20 @@ import json
 import os
 import re
 
-from . import estimates, exchange, history, knowledge, pob
+from . import analysis, estimates, exchange, history, knowledge, pob
 from .plan import Plan, PlanError, checks as plan_checks, progress
 
 TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "analyse_build",
+            "description": "Analysis of a Shadow build with reasons: which engine its damage lives on, what is missing for it, parts that contradict "
+                           "each other, bottlenecks, item lines and passives that do nothing or even cost damage, and what would strengthen it. Use it for "
+                           "'what does my build live on', 'what is wrong with my build', 'which mods are useless', 'where is the bottleneck'.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
     {
         "type": "function",
         "function": {
@@ -1156,6 +1166,7 @@ class Toolbox:
         self.character_dir = character_dir or os.path.dirname(os.path.abspath(build_xml))
         self.items: list[str] = []  # item texts as the user pasted them
         self._overview = None
+        self.analysis: dict | None = None  # the last analyse_build, so the agent can check its answer against it
 
     @property
     def config(self) -> str:
@@ -1309,6 +1320,9 @@ class Toolbox:
         try:
             if name == "build_overview":
                 return json.dumps(self.overview(), ensure_ascii=False)
+            if name == "analyse_build":
+                self.analysis = r = analysis.analyse(pob.analyse(self.pob_path, self.build_xml, config=self.config), knowledge.game_text(self.pob_path))
+                return json.dumps(r, ensure_ascii=False)
             if name == "look_up_mechanic":
                 r = knowledge.lookup(knowledge.load(), knowledge.game_text(self.pob_path), str(args.get("query") or ""))
                 return json.dumps(r, ensure_ascii=False)

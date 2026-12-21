@@ -3,6 +3,7 @@ import json
 import urllib.error
 import urllib.request
 
+from . import analysis
 from .tools import TOOLS, Toolbox
 
 SYSTEM = """You are a build assistant for Path of Exile 2. Always reply in {language}, whatever language the tool results are in. Be brief and concrete.
@@ -34,6 +35,7 @@ Rules:
 - If build_overview has "mechanics_not_calculated", mention it when judging damage, nodes or gems that feed those mechanics: PoB's number is too low there. Never invent an estimate; only estimate_mechanic gives one. If it has "assistant_assumption", say so when the user compares with PoB's own numbers.
 - For respec questions or a full review call passive_respec. Never call a node worthless if it is listed in not_calculated_by_pob.
 - How a mechanic, gem, passive, unique or base works, what combines or conflicts, which dagger base or unique suits a mechanic, what makes the class strong: ALWAYS call look_up_mechanic first, with every name from the question, and answer only from its result. Never guess what a named unique or gem is. Whether a skill is melee or a projectile is in its Tags. Say what Path of Building does not calculate. If an entry is "uncertain", has open_questions that matter, or says RECHECK, say so. If it finds nothing, say that the knowledge base has nothing on it instead of explaining from memory. It covers the Shadow only so far.
+- What the build lives on, what is wrong with it, contradictions, bottlenecks, useless mods or passives, what to change first: call analyse_build. Report EVERY entry of "contradictions" (one line each: what, why, fix; "contradictions_summary" has the count), then "bottlenecks", then "wasted"; an empty list means none was found, say that and add none of your own. Lines under "works_but_pob_ignores_it" are NOT useless. Its "own_estimate" is an estimate, not PoB's DPS. If it returns an error for another class, use build_overview, find_weak_spots and passive_respec instead.
 - Numbers for those mechanics: estimate_mechanic. Always give its range and its main assumption, call it an own estimate, and never mix it with PoB's DPS.
 - To weigh stats (what to look for on items) call stat_value; to pick an item base call compare_bases.
 - For questions about gem levels call gem_level. Mention the character level a gem level needs.
@@ -120,6 +122,7 @@ class Assistant:
         self.model = model
         self.toolbox = toolbox
         self.log = log
+        self.also_found = "Außerdem gefunden:" if language.lower().startswith(("german", "deutsch")) else "Also found:"
         system = SYSTEM.replace("{language}", language)
         if notes:
             system += "\n\nThe player's notes on this character (may be outdated, tool results take precedence):\n" + notes
@@ -156,6 +159,7 @@ class Assistant:
     def ask(self, text: str) -> str:
         question, items = extract_items(text)
         self.toolbox.question = question
+        self.toolbox.analysis = None
         parts = []
         for it in items:
             nr = self.toolbox.add_item(it)
@@ -177,6 +181,10 @@ class Assistant:
             self.messages.append({"role": "assistant", "content": answer, "tool_calls": calls} if calls
                                  else {"role": "assistant", "content": answer})
             if not calls:
+                missing = analysis.missing_from(answer, self.toolbox.analysis) if self.toolbox.analysis else []
+                if missing:  # a list of contradictions must be complete, whatever the model leaves out
+                    answer = answer.rstrip() + f"\n\n**{self.also_found}**\n" + "\n".join(f"- {x['what']}: {x['why']}. Fix: {x['fix']}." for x in missing)
+                    self.messages[-1]["content"] = answer
                 return answer.strip()
             for c in calls:
                 fn = c["function"]

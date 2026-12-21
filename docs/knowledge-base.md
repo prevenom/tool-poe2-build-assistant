@@ -15,7 +15,24 @@ for the assistant: it explains how mechanics work and connect, and gives own est
 | `coverage.py`, `lua/coverage.lua` | Inventory of what PoB understands and calculates |
 | `tests/questions_shadow.json`, `tests/ask_questions.py` | Question catalogue for the local model, with and without the knowledge base |
 
-The model reaches it through the tools `look_up_mechanic` and `estimate_mechanic`.
+The model reaches it through the tools `look_up_mechanic`, `estimate_mechanic` and `analyse_build`.
+
+## Build analysis
+
+`analyse_build` (`analysis.py`, `lua/analyse.lua`) says what a Shadow build lives on, with reasons. `analyse.lua` takes every item line and every
+allocated passive away once and recalculates the build in PoB, which takes about 5 seconds. `analysis.py` then applies fixed rules; no language
+model is involved.
+
+- **Engine:** Impale and blades, Darkness and Ambush, Shade copies, Necrotic Poison, or Traps: which parts are there, which are missing, and an own
+  estimate. The main one is judged by its parts and by how much of the build feeds it, not by measured damage.
+- **Contradictions:** parts that cancel each other. Every rule names the entry it rests on, and a test checks that the entry exists. If the model
+  lists contradictions but leaves some out, the agent adds them to the answer.
+- **Bottlenecks:** mana, Darkness, rare Ambushes, resistances, the weakest damage type.
+- **Wasted:** lines that do nothing, passives that cost damage, lines for a mechanic the build does not use. Lines PoB ignores although they work are
+  listed separately, and so are bonuses PoB counts as always on (Full Life).
+
+`python tests/make_shadow_builds.py <folder>` writes five synthetic builds, one per engine except Shade copies and one full of contradictions; ask the
+local model about them with `python tests/ask_questions.py <folder> --catalogue questions_builds.json`.
 
 ## Rules for entries
 

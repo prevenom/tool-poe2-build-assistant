@@ -74,6 +74,7 @@ User ── question / item text ──▶ agent.py ──▶ Ollama (language m
 | `src/poe2_assistant/agent.py` | Conversation loop with Ollama, system prompt, item detection |
 | `src/poe2_assistant/tools.py` | Tools for the model; condenses PoB's results |
 | `src/poe2_assistant/knowledge.py`, `estimates.py`, `knowledge_data/` | [Knowledge base](docs/knowledge-base.md) for mechanics PoB does not calculate, with own estimates (Shadow only so far) |
+| `src/poe2_assistant/analysis.py` | [Build analysis](docs/knowledge-base.md#build-analysis): what a build lives on, contradictions, bottlenecks, wasted modifiers (Shadow only so far) |
 | `src/poe2_assistant/plan.py` | Upgrade plan per character (`plan.json`, readable copy `plan.md`) |
 | `src/poe2_assistant/pob.py` | Calls the Lua scripts and reads the JSON result |
 | `src/poe2_assistant/lua_runner.py` | Starts PoB without a window (one process per call) |
