@@ -482,4 +482,18 @@ function M.equipped(slotName)
 	return item
 end
 
+-- Puts an item (its text in a file) into a slot of the loaded build, for calculations that need the whole build.
+-- Without a file nothing changes. As in compare_item.lua, an item without a quality line has none.
+function M.wear(path, slotName)
+	if not path or path == "" then return end
+	local item = new("Item"):Item((M.readFile(path):gsub("\r", ""):gsub("^%s+", ""):gsub("%s+$", "")))
+	assert(item.base, "PoB could not read the item")
+	if item.base.quality and not item.quality then item.quality = 0 end
+	item:BuildModList()
+	build.itemsTab:AddItem(item, true)
+	assert(build.itemsTab.slots[slotName], "Unknown slot"):SetSelItemId(item.id)
+	build.buildFlag = true
+	runCallback("OnFrame")
+end
+
 return M

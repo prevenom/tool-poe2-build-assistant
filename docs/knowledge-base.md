@@ -42,6 +42,9 @@ Torture and mana, by the rules in the game's texts. It tries many simple orders 
 
 - **The result is a range.** `ASSUMPTIONS` lists what the texts leave open; a careful and a best run bracket it, and the result says how much each
   open question matters.
+- **Comparing an item:** `simulate_fight` with `item_nr` puts the pasted item on and plays both builds with the same orders of skills. Two separate results
+  must not be compared: several orders are often about equally good, and a small change of gear swaps the best one. Every order that comes within 10 % of
+  the best is listed with its own change. Runes stay on the worn item, so a pasted item without them can lose the build's only mana leech; the result says so.
 - **Not covered:** Blade Vortex, Poison, Bleeding, Impale damage, Traps, skills that wait for an enemy Hit, movement, and that enemy
   armour holds back small Hits more than large ones. It is not PoB's DPS and no promise.
 - **Sources of the two most important numbers:** a Shade's copy deals 50 % less damage (keyword text on echoing Skills); the dash of Shadow Assault is

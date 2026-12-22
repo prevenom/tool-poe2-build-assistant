@@ -386,12 +386,21 @@ async function loadTradeFilter(slot) {
   catch (e) { S.tf = { slot, error: e.message }; }
   renderTradeFilter();
 }
+// The worn item is the only source of life or mana leech: a swap would end it unnoticed
+function leechWarning(x) {
+  const v = { rate: fmt(x.per_second, 1) };
+  if (x.kind === "mana") return x.in_rune ? t("Only source of mana leech ({rate} per second while hitting): it is in a rune, socket it again.", v)
+    : t("Only source of mana leech ({rate} per second while hitting): without this line on the new item it is gone.", v);
+  return x.in_rune ? t("Only source of life leech ({rate} per second while hitting): it is in a rune, socket it again.", v)
+    : t("Only source of life leech ({rate} per second while hitting): without this line on the new item it is gone.", v);
+}
 function tradeFilterText(f) {
   const L = [`${t("Trade filter")}: ${t(f.slot)} (${f.item_class})`, ""];
   const r = f.requirements;
   L.push(`${t("Requirements")}: ${t("level")} ≤ ${r.max_level}, Str ≤ ${r.max_strength}, Dex ≤ ${r.max_dexterity}, Int ≤ ${r.max_intelligence}`);
   if (f.minimum_values.length) L.push("", `${t("Minimum values")}:`, ...f.minimum_values.map((x) => `  ${x.stat} ≥ ${fmt(x.min, x.min % 1 ? 1 : 0)}`));
   if (f.keep_from_worn_item.length) L.push("", `${t("Keep from the worn item")}:`, ...f.keep_from_worn_item.map((x) => `  ${x.stat} ≥ ${fmt(x.min, x.min % 1 ? 1 : 0)}`));
+  for (const x of f.only_source_of_leech || []) L.push("", leechWarning(x));
   for (const [k, label] of [["weighted_sum_damage", t("by damage")], ["weighted_sum_defence", t("by EHP")]]) {
     if (f[k]?.length) L.push("", `${t("Weighted sum")} (${label}):`, ...f[k].map((x) => `  ${x.stat}  ${t("weight")} ${fmt(x.weight, 2)}`));
   }
@@ -413,6 +422,7 @@ function renderTradeFilter() {
     `<tr><td>${t("Max. level requirement")}</td><td class="v">${r.max_level}</td></tr>` +
     `<tr><td>${t("Max. requirements")}</td><td class="v">Str ${r.max_strength} · Dex ${r.max_dexterity} · Int ${r.max_intelligence}</td></tr></table>` +
     (f.runes_on_worn_item?.length ? `<div class="note">${esc(t("Runes on the worn item come off with it and can be socketed again: {lines}", { lines: f.runes_on_worn_item.join("; ") }))}</div>` : "") +
+    (f.only_source_of_leech || []).map((x) => `<div class="note">${esc(leechWarning(x))}</div>`).join("") +
     `<div class="line" style="margin-top:10px"><button class="btn primary small" id="tfCopy">${t("Copy as text")}</button>` +
     `<a class="btn small" href="https://www.pathofexile.com/trade2" target="_blank" rel="noopener noreferrer">${t("Open the trade site")}</a></div></section>` +
     `<section class="panel"><h2>${t("Minimum values")}</h2>${f.minimum_values.length ? rows(f.minimum_values) : `<div class="empty">${t("No gap opens with this slot empty.")}</div>`}</section>` +

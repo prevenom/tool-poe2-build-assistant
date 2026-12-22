@@ -17,6 +17,7 @@ from . import analysis
 
 SHADE_COPY = 0.5  # game text "Echoing Skills": the Echo deals 50 % less damage, otherwise identical
 SECONDS = 60
+CLOSE = 0.9  # orders within 10 % of the best one count as equally good
 STEP_LIMIT = 5000
 
 # What the texts leave open: (key, careful value, best value, text). A measurement in game replaces both (measured.json)
@@ -205,6 +206,9 @@ def report(data: dict, build: dict, text: dict) -> dict:
         "best_order_found": f"{o['filler']} all the time; enter Stealth at {100 * o['threshold']:.0f} % Darkness and Ambush with {o['ambush']}"
                             + (f"; {o['refill']} on the Engulfed boss to refill Darkness" if o["refill"] else "")
                             + (f"; Eclipse as soon as Glory is full, with at least {o['eclipse_shades']} Shades" if f.eclipse else ""),
+        **({"nearly_as_good": f"{r['close']} other combinations of skills come within {100 - 100 * CLOSE:.0f} % of the best (see other_orders): the order found "
+                              "is no clear winner, and a small change of gear can swap it. Compare items only with simulate_fight and item_nr"}
+           if r["close"] else {}),
         "damage_from_careful_and_best": r["from"], "in_60_seconds": r["per_minute"],
         "percent_change_without": r["without"],
         "open_questions_percent": r["open_questions"], "other_orders": r["alternatives"],
@@ -212,6 +216,72 @@ def report(data: dict, build: dict, text: dict) -> dict:
         "not_counted": [x.removeprefix("not counted: ") for x in f.notes] + ["Bleeding, Poison, Impale damage, Volatile Shades, '% increased damage with Shades'", "movement and dodging",
             "enemy armour holds back small Hits more than large ones: with weak weapons Ambushes are worth more, and Shade copies less, than shown"],
     }
+
+
+def _order_text(o: dict) -> str:
+    return f"{o['filler']} all the time, Ambush with {o['ambush']}" + (f", {o['refill']} to refill Darkness" if o["refill"] else "")
+
+
+def compare(before: Fighter, after: Fighter) -> dict:
+    """What a change of gear is worth, order by order. Taking the best order of each side instead would mix the gain
+    of the item with a jump between two orders that are about equally good.
+    The same skills are played with several timings (when Darkness is refilled, when Eclipse starts). One timing can
+    just fit another Eclipse into the fight on one side only, so the timing with the middle change counts and the
+    others are given as a range."""
+    careful, best = assumptions(False), assumptions(True)
+    known = [tuple(o.items()) for o in orders(before)]
+
+    def change(pair) -> float:
+        return round(100 * (pair[1] / pair[0] - 1), 1) if pair[0] else 0.0
+    skills: dict = {}
+    for o in orders(after):
+        if tuple(o.items()) not in known:
+            continue  # needs a skill only one side has
+        low = [round(simulate(f, o, careful)["dps"]) for f in (before, after)]
+        high = [round(simulate(f, o, best)["dps"]) for f in (before, after)]
+        skills.setdefault((o["filler"], o["ambush"], o["refill"]), []).append(
+            {"low": low, "high": high, "middle": [(a * b) ** 0.5 for a, b in zip(low, high)], "order": o})
+    groups: dict = {}
+    for (filler, ambush, _), timings in skills.items():
+        timings.sort(key=lambda x: change(x["middle"]))
+        row = {**timings[(len(timings) - 1) // 2], "timings": timings}
+        old = groups.get((filler, ambush))
+        if not old or row["middle"][0] * row["middle"][1] > old["middle"][0] * old["middle"][1]:
+            groups[filler, ambush] = row
+    if not groups:
+        return {"error": "The two builds share no order of skills that could be compared."}
+    top = [max(x["middle"][i] for x in groups.values()) for i in (0, 1)]
+    good = sorted((x for x in groups.values() if any(x["middle"][i] >= CLOSE * top[i] for i in (0, 1))),
+                  key=lambda x: -x["middle"][0] * x["middle"][1])
+    rows = []
+    for x in good:
+        row = {"order": _order_text(x["order"]), "careful": x["low"], "best_case": x["high"],
+               "change_percent": {"careful": change(x["low"]), "best_case": change(x["high"])}}
+        every = [change(t[k]) for t in x["timings"] for k in ("low", "high")]
+        if max(every) - max(row["change_percent"].values()) > 10 or min(row["change_percent"].values()) - min(every) > 10:
+            row["with_other_timing"] = (f"{min(every):+g} to {max(every):+g} %: with some timings one side fits in another Eclipse or runs "
+                                        "out of mana, so the change depends on the timing")
+        rows.append(row)
+    changes = [c for x in rows for c in x["change_percent"].values()]
+    return {"change_percent": {"lowest": min(changes), "highest": max(changes)}, "orders": rows}
+
+
+MANA_LEECH_LOST = ("The swap ends your mana leech, so the fight with the item runs short of mana: much of the loss can come from that alone. If the "
+                   "leech is in a rune on the worn item, compare again with that rune's line added to the pasted item.")
+
+
+def compare_report(before: tuple, after: tuple, text: dict) -> dict:
+    """before and after: (combat.lua, analyse.lua) of the build without and with the item."""
+    first = report(*before, text)
+    if "error" in first:
+        return first
+    old, new = fighter(*before, text), fighter(*after, text)
+    if not new.attacks:
+        return {"error": "With this item the build has no attack the simulation can use."}
+    r = compare(old, new)
+    if any(x.leech for x in old.attacks) and not any(x.leech for x in new.attacks):
+        r["mana_leech_lost"] = MANA_LEECH_LOST
+    return r
 
 
 def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: list | None = None, switches: frozenset = frozenset()) -> dict:
@@ -422,7 +492,7 @@ def fight(f: Fighter) -> dict:
         "from": {k: [round(low["from"][k]), round(high["from"][k])] for k in low["from"]},
         "per_minute": {k: [round(low[k], 1), round(high[k], 1)] for k in ("ambushes_from_stealth", "eclipses", "attacks_during_eclipse", "eclipse_seconds",
                                                                          "dark_torture", "no_mana", "darkness_spent")},
-        "without": without, "open_questions": dict(sorted(spread.items(), key=lambda x: -abs(x[1]))),
+        "without": without, "close": sum(v >= CLOSE * max(ranking.values()) for v in ranking.values()) - 1, "open_questions": dict(sorted(spread.items(), key=lambda x: -abs(x[1]))),
         "alternatives": [{"between": k[0], "ambush": k[1], "dps_about": v} for k, v in list(ranking.items())[:4]], "notes": f.notes,
     }
 

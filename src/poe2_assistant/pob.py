@@ -81,12 +81,20 @@ def _with_text_file(text: str, prefix: str, fn):
 
 # Paths are made absolute because the Lua scripts run in PoB's src/ folder.
 
-def analyse(pob_path: str, build_xml: str, config: str | None = None) -> dict:
-    return run(pob_path, "analyse.lua", os.path.abspath(build_xml), config=config)
+def analyse(pob_path: str, build_xml: str, config: str | None = None, item_text: str = "", slot: str = "") -> dict:
+    """item_text and slot: with this item put on."""
+    if not item_text:
+        return run(pob_path, "analyse.lua", os.path.abspath(build_xml), config=config)
+    return _with_text_file(item_text, "poe2-item-", lambda p: run(
+        pob_path, "analyse.lua", os.path.abspath(build_xml), p, slot, config=config))
 
 
-def combat(pob_path: str, build_xml: str, config: str | None = None) -> dict:
-    return run(pob_path, "combat.lua", os.path.abspath(build_xml), config=config)
+def combat(pob_path: str, build_xml: str, config: str | None = None, item_text: str = "", slot: str = "") -> dict:
+    """item_text and slot: with this item put on."""
+    if not item_text:
+        return run(pob_path, "combat.lua", os.path.abspath(build_xml), config=config)
+    return _with_text_file(item_text, "poe2-item-", lambda p: run(
+        pob_path, "combat.lua", os.path.abspath(build_xml), p, slot, config=config))
 
 
 def build_info(pob_path: str, build_xml: str, config: str | None = None) -> dict:

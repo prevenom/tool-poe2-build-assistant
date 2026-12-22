@@ -1,8 +1,9 @@
 -- What combat.py needs for a simulated fight: damage and time per use for every part of every skill, once as a normal
 -- attack and once with the "with Ambushing Skills" bonuses, which PoB otherwise drops, turned into plain ones.
--- Arguments: 1 = path to the build XML
+-- Arguments: 1 = path to the build XML, 2 = file with an item to put on first, 3 = its slot (both optional)
 local C = dofile(POBTOOL_DIR .. "/common.lua")
 C.loadBuild(POBTOOL_ARGS[1])
+C.wear(POBTOOL_ARGS[2], POBTOOL_ARGS[3])
 
 local cfg = build.configTab
 local set = cfg.configSets and cfg.configSets[cfg.activeConfigSetId]

@@ -277,6 +277,15 @@ class CondensePassives(unittest.TestCase):
         self.assertEqual(f["weighted_sum_defence"][0]["weight"], 1.0)
         self.assertEqual([x["stat"] for x in f["weighted_sum_damage"]], ["Adds # to # Physical Damage to Attacks"])
         self.assertIn("lacks mana", f["left_out_of_weights"][0])
+        self.assertNotIn("leech_warning", f)
+        # The only source of leech: a line of the item must be kept, a rune can be socketed again
+        needs["slots"][0]["lines"] += [{"kind": "explicit", "text": "Leeches 7.4% of Physical Damage as Life"},
+                                       {"kind": "rune", "text": "Leeches 7% of Physical Damage as Mana"}]
+        needs["slots"][0]["leechOnlyHere"] = {"life": 29.9, "mana": 12}
+        f = condense_trade_filter(needs, craft, 78, endgame=True)
+        self.assertEqual({x["stat"]: x["min"] for x in f["keep_from_worn_item"]}.get("Leeches #% of Physical Damage as Life"), 7)
+        self.assertEqual([(x["kind"], x["in_rune"]) for x in f["only_source_of_leech"]], [("life", False), ("mana", True)])
+        self.assertIn("29.9 per second", f["leech_warning"])
 
     def test_respec_conditions_and_mana_note_once(self):
         from poe2_assistant.tools import condense_respec

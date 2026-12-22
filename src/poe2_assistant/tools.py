@@ -29,8 +29,12 @@ TOOLS = [
             "description": "Plays a 60 second boss fight with this Shadow build including what Path of Building leaves out: Stealth, Ambush, Darkness, "
                            "Shade copies, Eclipse, mana. Returns a damage range, the best order of skills found, what each mechanic adds and which "
                            "open question matters most. Use it for 'how much damage do I really do', 'in which order should I use my skills', "
-                           "'what do my Shades or Eclipse add'.",
-            "parameters": {"type": "object", "properties": {}},
+                           "'what do my Shades or Eclipse add'. With item_nr it compares the fight with and without a pasted item instead, "
+                           "always with the same order of skills on both sides.",
+            "parameters": {"type": "object", "properties": {
+                "item_nr": {"type": "integer", "description": "Only to compare a pasted item: its number, e.g. 1 for [Item 1]"},
+                "slot": {"type": "string", "description": "Only if the user names the slot ('Weapon 2', 'Ring 1'); otherwise all matching slots are compared"},
+            }},
         },
     },
     {
@@ -641,6 +645,15 @@ def condense_trade_filter(needs: dict, craft: tuple[dict, dict] | None, level: i
             merged[k["stat"]]["min"] += k["min"]
         else:
             merged[k["stat"]] = dict(k)
+    only_leech = []
+    for kind, rate in sorted((s.get("leechOnlyHere") or {}).items()):
+        lines = [x for x in s.get("lines") or [] if re.search(rf"leech.* as {kind}\b", x["text"], re.I)]
+        on_item = [x["text"] for x in lines if x["kind"] != "rune"]
+        only_leech.append({"kind": kind, "per_second": rate, "lines": [x["text"] for x in lines], "in_rune": not on_item})
+        for text in on_item:
+            value = re.search(r"\d+(?:\.\d+)?", text)
+            merged[trade_stat(text)] = {"stat": trade_stat(text), "min": int(float(value.group())) if value else 1,
+                                        "why": f"the worn item is your only source of {kind} leech"}
     weighted = trade_weights(craft, chaos_missing=now["resistances"]["Chaos"]["missing"],
                              mana_short=(now.get("manaShortPerSecond") or 0) > 0)
     item = s.get("item") or {}
@@ -656,6 +669,10 @@ def condense_trade_filter(needs: dict, craft: tuple[dict, dict] | None, level: i
         "minimum_values": required + pseudo,
         "keep_from_worn_item": list(merged.values()),
         **({"runes_on_worn_item": runes} if runes else {}),
+        **({"only_source_of_leech": only_leech,
+            "leech_warning": " ".join(f"The worn item is the only source of {x['kind']} leech ({x['per_second']:g} per second while hitting, "
+                                      f"{'from a rune that can be socketed again' if x['in_rune'] else 'lost without the same line on the new item'})."
+                                      for x in only_leech)} if only_leech else {}),
         **weighted,
         "note": ("For the player's own search on the trade site; the tool never searches there. Pseudo stats ('total') "
                  "count every source on the item. Minimum values close the gap the swap would open; requirements are the "
@@ -1208,6 +1225,33 @@ class Toolbox:
                 x["stat"] = exchange.mark_local(x["stat"], slot, out.get("item_class"))
         return out
 
+    def compare_fight(self, args: dict) -> dict:
+        """The simulated fight with a pasted item against the one without it, with the same orders of skills."""
+        nr = int(args["item_nr"])
+        if not 1 <= nr <= len(self.items):
+            return {"error": "No item with this number was pasted. Ask the player to copy it in game (Ctrl+C) and paste it into this chat."}
+        item = self.items[nr - 1]
+        r = pob.compare_item(self.pob_path, self.build_xml, item, self.named_slot(args), config=self.config)
+        if r.get("kind") == "jewel":
+            return {"error": "Jewels cannot be compared in the simulated fight yet; use compare_item."}
+        if "error" in r:
+            return r
+        options = [o for o in condense_comparison(r)["options"] if "error" not in o]
+        text = knowledge.game_text(self.pob_path)
+        with ThreadPoolExecutor(2) as pool:
+            def both(**kw):
+                return [pool.submit(f, self.pob_path, self.build_xml, config=self.config, **kw) for f in (pob.combat, pob.analyse)]
+            before, jobs = both(), [both(item_text=item, slot=o["slot"]) for o in options]
+            old = tuple(x.result() for x in before)
+            out = []
+            for o, job in zip(options, jobs):
+                out.append({"slot": o["slot"], "replaces": o["replaces"], "path_of_building": o["main_skill_damage_summary"],
+                            "missing_attributes": o["missing_attributes"],
+                            "simulated": combat.compare_report(old, tuple(x.result() for x in job), text)})
+        return {"item": r["item"], "options": out,
+                "note": "own simulation, NOT Path of Building. Each row keeps ONE order of skills on both sides ([without, with the item]). Give the change as "
+                        "a range over the rows; differences of a few percent between two items are no clear winner."}
+
     def overview(self) -> dict:
         if self._overview is None:
             self._overview = condense_overview(pob.build_info(self.pob_path, self.build_xml, config=self.config))
@@ -1335,6 +1379,8 @@ class Toolbox:
             if name == "analyse_build":
                 self.analysis = r = analysis.analyse(pob.analyse(self.pob_path, self.build_xml, config=self.config), knowledge.game_text(self.pob_path))
                 return json.dumps(r, ensure_ascii=False)
+            if name == "simulate_fight" and args.get("item_nr"):
+                return json.dumps(self.compare_fight(args), ensure_ascii=False)
             if name == "simulate_fight":
                 with ThreadPoolExecutor(2) as pool:
                     parts = [pool.submit(f, self.pob_path, self.build_xml, config=self.config) for f in (pob.combat, pob.analyse)]

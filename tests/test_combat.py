@@ -124,5 +124,25 @@ class Measuring(unittest.TestCase):
         self.assertEqual(set(combat.assumptions(False)), set(BEST))
 
 
+
+class Compare(unittest.TestCase):
+    def test_same_orders_on_both_sides(self):
+        # The best order changes from Stab to Slash; each order alone gains what its own damage gains
+        def side(stab, slash):
+            return fighter([Attack("Stab", stab, stab, 0.5, 0.5), Attack("Slash", slash, slash, 0.5, 0.5)])
+        r = combat.compare(side(100, 98), side(104, 107.8))
+        by_filler = {x["order"].split(" all")[0]: x["change_percent"] for x in r["orders"]}
+        self.assertAlmostEqual(by_filler["Stab"]["careful"], 4.0, delta=0.6)
+        self.assertAlmostEqual(by_filler["Slash"]["careful"], 10.0, delta=0.6)
+
+    def test_equal_builds_do_not_differ(self):
+        f = fighter([STAB], [Vanish("Shroud", 0.5, 100, 1, 0, 30, 6)])
+        self.assertEqual(combat.compare(f, f)["change_percent"], {"lowest": 0.0, "highest": 0.0})
+
+    def test_no_common_order(self):
+        other = fighter([Attack("Slash", 100, 120, 0.5, 0.5)])
+        self.assertIn("error", combat.compare(fighter([STAB]), other))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -34,6 +34,32 @@ local function view(o)
 	return v
 end
 
+-- Leech this item is the only source of: the same item is put on once more without its leech lines. An empty slot
+-- would not do, because without the weapon the main skill may not hit at all.
+local LISTS = { enchantModLines = "enchant", runeModLines = "rune", implicitModLines = "implicit", explicitModLines = "explicit" }
+local function leechOnlyHere(slotName, item, base)
+	local copy, found = nil, false
+	for listName in pairs(LISTS) do
+		for _, ml in ipairs(item[listName] or {}) do found = found or ml.line:lower():find("leech", 1, true) end
+	end
+	if not found then return nil end
+	copy = new("Item"):Item(item:BuildRaw())
+	for listName in pairs(LISTS) do
+		local list = copy[listName] or {}
+		for i = #list, 1, -1 do
+			if list[i].line:lower():find("leech", 1, true) then table.remove(list, i) end
+		end
+	end
+	copy:BuildModList()
+	local ok, o = pcall(calc, { repSlotName = slotName, repItem = copy, mainSocketGroup = mainIdx })
+	if not ok or not o then return nil end
+	local res = {}
+	for key, stat in pairs({ life = "LifeLeechGainRate", mana = "ManaLeechGainRate" }) do
+		if (base[stat] or 0) > 0 and round(o[stat]) == 0 then res[key] = round(base[stat]) end
+	end
+	return next(res) and res or nil
+end
+
 local base = calc({ mainSocketGroup = mainIdx })
 local result = { mainSkill = mainName, now = view(base), slots = {} }
 for _, slotName in ipairs(SLOTS) do
@@ -45,15 +71,14 @@ for _, slotName in ipairs(SLOTS) do
 			-- The item's own lines (for trade filters: what a replacement should keep) and its item class
 			-- kind: implicit or explicit (what a replacement rolls), rune (socketed, comes with the sockets), enchant
 			local lines = {}
-			for listName, kind in pairs({ enchantModLines = "enchant", runeModLines = "rune", implicitModLines = "implicit",
-				explicitModLines = "explicit" }) do
+			for listName, kind in pairs(LISTS) do
 				for _, ml in ipairs(item[listName] or {}) do
 					local text = ml.range and itemLib.applyRange(ml.line, ml.range, ml.valueScalar) or ml.line  -- the rolled value
 					lines[#lines + 1] = { text = text, kind = kind }
 				end
 			end
 			result.slots[#result.slots + 1] = { slot = slotName, item = C.itemSummary(item), itemClass = item.base and item.base.type,
-				lines = lines, without = view(o) }
+				lines = lines, without = view(o), leechOnlyHere = leechOnlyHere(slotName, item, base) }
 		else
 			result.slots[#result.slots + 1] = { slot = slotName, item = C.itemSummary(item), error = tostring(o) }
 		end
