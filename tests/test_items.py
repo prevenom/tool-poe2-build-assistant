@@ -78,6 +78,14 @@ class ExtractItems(unittest.TestCase):
         self.assertEqual(out["weakest_modifier"]["text"], "(c)")
         self.assertEqual(out["best_crafts"][0]["modifier"], "(d)")
 
+    def test_price_mods(self):
+        from poe2_assistant.tools import price_mods
+        mod = lambda line, tier, best=1: {"lines": [line], "tier": tier, "tiers": 8, "bestTier": best}  # noqa: E731
+        out = price_mods({"modifiers": [mod("+50 to Spirit", 4), mod("+95 to maximum Life", 8), mod("+45% to Fire Resistance", 1),
+                                        mod("+30% to Cold Resistance", 3, 3)]})
+        self.assertEqual([m["text"] for m in out["modifiers"]], ["+50 to Spirit", "+45% to Fire Resistance", "+30% to Cold Resistance"])
+        self.assertEqual(price_mods({"error": "x"}), {"modifiers": []})
+
     def test_condense_respec_marks_unmodeled_nodes(self):
         from poe2_assistant.tools import condense_respec
         r = {"mainSkill": "Blade of Night",

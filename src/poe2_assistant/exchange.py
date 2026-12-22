@@ -68,6 +68,14 @@ def info() -> dict:
     return out
 
 
+def league_check(character: str | None, program: str | None) -> dict:
+    """Whether the program searches the character's league; "wrong" only if both are known and differ."""
+    def trade(name):  # solo self-found characters cannot trade: the league they belong to counts
+        return " ".join(w for w in (name or "").split() if w.upper() != "SSF").lower()
+    return {"character": character, "program": program, "settings_url": URL + "/",
+            "wrong": bool(character and program) and trade(character) != trade(program)}
+
+
 # ---------- Its page inside this tool ----------
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 RELAY_PORT = 8771

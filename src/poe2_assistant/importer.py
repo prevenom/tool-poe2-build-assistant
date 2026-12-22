@@ -1,4 +1,5 @@
 """Imports a character from the PoE API into a build file with Path of Building's own import."""
+import json
 import os
 import shutil
 import tempfile
@@ -39,4 +40,21 @@ def run_import(pob_path: str, poe_character: str, realm: str, build_path: str) -
             if os.path.exists(p):
                 os.unlink(p)
         os.rmdir(tmp)
-    return {"character": r.get("name"), "level": r.get("level"), "class": r.get("class")}
+    return {"character": r.get("name"), "level": r.get("level"), "class": r.get("class"),
+            "league": json.loads(body)["character"].get("league")}
+
+
+def remember_league(folder: str, league: str | None) -> None:
+    """Keeps the character's league (from the PoE API) for the price check."""
+    if league:
+        with open(os.path.join(folder, "league.txt"), "w", encoding="utf-8") as f:
+            f.write(league + "\n")
+
+
+def league_of(folder: str) -> str | None:
+    """The league at the last import; None for a build that was never imported from the game."""
+    try:
+        with open(os.path.join(folder, "league.txt"), encoding="utf-8") as f:
+            return f.read().strip() or None
+    except OSError:
+        return None

@@ -330,7 +330,7 @@ async function priceCheck() {
     }
     let f = el.querySelector("iframe");
     if (!f || f.dataset.settings !== i.settings) {       // first time, or its settings (league) changed
-      el.innerHTML = head(t("Exiled Exchange 2 · league {l}", { l: i.league || "?" })) + `<iframe class="ee2" title="Exiled Exchange 2" allow="clipboard-write"></iframe>` +
+      el.innerHTML = head(t("Exiled Exchange 2 · league {l}", { l: i.league || "?" })) + `<div class="price-hints"></div><iframe class="ee2" title="Exiled Exchange 2" allow="clipboard-write"></iframe>` +
         `<div class="note">${t("It asks the trade site itself; GGG tolerates such tools but does not approve them. League and filters: Shift + Space in the game.")}</div>`;
       f = el.querySelector("iframe");
       f.dataset.settings = i.settings;
@@ -341,9 +341,27 @@ async function priceCheck() {
         f.src = i.url + "/";
       });
     }
+    priceHints(el.querySelector(".price-hints"), text);
     f.contentWindow.postMessage({ ee2Item: text }, i.url);
   } catch (e) { el.innerHTML = head("Exiled Exchange 2") + `<div class="err">${esc(e.message)}</div>`; }
   go.disabled = false;
+}
+// Above the price window: a warning if it searches another league, and the modifiers that make the price
+async function priceHints(el, text) {
+  const mine = el.dataset.run = String(Date.now());
+  el.innerHTML = "";
+  if (!S.char) return;
+  const put = (cls, html) => { if (el.dataset.run === mine) el.insertAdjacentHTML(cls === "warnbox" ? "afterbegin" : "beforeend", `<div class="${cls}">${html}</div>`); };
+  const league = call(api("league")).then((r) => {
+    if (r.wrong) put("warnbox", `<b>${esc(t("Wrong league: these prices are from {p}, your character plays in {c}.", { p: r.program, c: r.character }))}</b><br>` +
+      `${esc(t("Change it on the program's own page: gear wheel, Price check, League, Save. Then close that page and check the price again."))}` +
+      `<br><a class="btn small" style="margin-top:8px" href="${esc(r.settings_url)}" target="_blank" rel="noopener noreferrer">${t("Change the league")}</a>`);
+  });
+  const mods = call(api("pricemods"), { text }).then((r) => {
+    if (r.modifiers.length) put("note", `${t("Probably decide the price, tick them below if they are not:")} ` +
+      r.modifiers.map((m) => `<b>${esc(m.text)}</b>${m.tier ? ` (T${m.tier}/${m.tiers})` : ""}`).join(", "));
+  });
+  await Promise.allSettled([league, mods]);   // hints only: the price check works without them
 }
 // What each worn item carries: resistances and attributes the build would miss with the slot empty
 async function loadSlots() {

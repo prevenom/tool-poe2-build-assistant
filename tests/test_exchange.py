@@ -17,7 +17,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from poe2_assistant import exchange  # noqa: E402
+from poe2_assistant import exchange, importer  # noqa: E402
 
 NDJSON = "\n".join(json.dumps(x) for x in (
     {"resolve": {"strat": "select", "test": ["WEAPON", None]},
@@ -39,6 +39,24 @@ class LocalStats(unittest.TestCase):
         self.assertEqual(m("#% increased Attack Speed", "Weapon 2", "Quiver"), "#% increased Attack Speed")
         self.assertEqual(m("#% increased Attack Speed", "Gloves", "Gloves"), "#% increased Attack Speed")
         self.assertEqual(m("+# to maximum Life", "Boots", "Boots"), "+# to maximum Life")
+
+
+class League(unittest.TestCase):
+    def test_warns_only_if_both_are_known_and_differ(self):
+        wrong = lambda *a: exchange.league_check(*a)["wrong"]  # noqa: E731
+        self.assertTrue(wrong("Some League", "Standard"))
+        self.assertTrue(wrong("HC Some League", "Some League"))
+        self.assertFalse(wrong("Some League", "Some League"))
+        self.assertFalse(wrong("HC SSF Some League", "HC Some League"))
+        self.assertFalse(wrong(None, "Standard"))
+        self.assertFalse(wrong("Some League", None))
+
+    def test_league_is_kept_per_character(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(importer.league_of(d))
+            importer.remember_league(d, "Some League")
+            importer.remember_league(d, None)  # an answer without a league keeps the known one
+            self.assertEqual(importer.league_of(d), "Some League")
 
 
 class RelayPage(unittest.TestCase):

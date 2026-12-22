@@ -493,6 +493,8 @@ kbd { font: 500 11px var(--ui); padding: 2px 6px; border-radius: 6px; background
 .item-cols { display: grid; gap: 14px; align-items: start; }
 .item-cols > * { min-width: 0; }
 .price-panel { padding-bottom: 12px; }
+.price-hints > * { margin: 0 0 10px; }
+.price-hints a.btn { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
 .ee2 { display: block; width: 100%; height: 560px; border: 0; color-scheme: dark; }
 @container (min-width: 700px) {
   .item-cols:has(> .price-panel:not([hidden])) {

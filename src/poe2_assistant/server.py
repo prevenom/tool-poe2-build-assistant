@@ -28,7 +28,7 @@ from . import builds, config, exchange, history, pob
 from .__main__ import build_xml, character_settings, read_notes
 from . import importer, poe_api, updater
 from .agent import Assistant, from_trade_site
-from .tools import (Toolbox, condense_comparison, condense_overview, condense_passive_node, condense_passives, appraisal_summary,
+from .tools import (Toolbox, condense_comparison, condense_overview, condense_passive_node, condense_passives, appraisal_summary, price_mods,
                     is_endgame, weak_spots)
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
@@ -207,6 +207,8 @@ def make_handler(app: App):
                     return {**ov, "weak_spots": weak_spots(ov)} if "error" not in ov else ov
                 if what == "craft/bases":
                     return c.cached("craft/bases", lambda: pob.craft(c.cfg.pob_path, c.xml, "bases", config=tb.config))  # cached() locks
+                if what == "league":  # does the price check look at the league this character plays in?
+                    return exchange.league_check(importer.league_of(c.folder), exchange.info().get("league"))
                 if what == "tradefilter":
                     slot = q.get("slot") or ""
                     return c.cached(f"tradefilter:{slot}", lambda: tb.trade_filter(slot))
@@ -269,6 +271,12 @@ def make_handler(app: App):
                             app = pob.appraise(c.cfg.pob_path, c.xml, text, out["options"][0]["slot"], config=tb.config)
                         out["appraisal"] = appraisal_summary(app, out)
                     return out
+                if what == "pricemods":  # what to tick in the price check (Exiled Exchange 2)
+                    text = str(body.get("text") or "").strip()
+                    if not text:
+                        raise ValueError("Paste an item text first.")
+                    with c.lock:
+                        return price_mods(pob.appraise(c.cfg.pob_path, c.xml, from_trade_site(text) or text, config=tb.config))
                 if what in ("craft/mods", "craft/evaluate"):
                     args = {k: body.get(k) for k in ("base", "ilvl", "slot", "mods", "roll", "rank", "sockets", "runes")}
                     if what == "craft/mods":
@@ -382,6 +390,7 @@ def import_from_api(c: "Character", settings: dict) -> dict:
         _import_times[c.name] = time.time()
     with c.lock:
         r = importer.run_import(c.cfg.pob_path, name, str(settings.get("realm") or "poe2"), c.xml)
+    importer.remember_league(c.folder, r.get("league"))
     gui = settings.get("pob_gui_build")
     copied = None
     if gui:

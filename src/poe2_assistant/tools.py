@@ -483,6 +483,24 @@ def condense_overview(r: dict) -> dict:
     return out
 
 
+# Modifiers that players look for at any tier (own judgement, not from the game's data)
+SOUGHT = re.compile(r"to Spirit|to Level of all|increased Movement Speed", re.I)
+
+
+def _top(m: dict) -> bool:
+    """A modifier is "top" if it has the best tier this item level allows, or tier 1-2."""
+    return bool(m.get("tier")) and (m["tier"] <= 2 or m["tier"] == m.get("bestTier"))
+
+
+def price_mods(a: dict) -> dict:
+    """The modifiers that probably make the price of an item. Exiled Exchange 2 ticks explicit modifiers only at tier 1-2,
+    and none at all when the item text has no tiers (Ctrl+C), so the player has to tick the rest."""
+    if not a or "error" in a:
+        return {"modifiers": []}
+    return {"modifiers": [{"text": " / ".join(m["lines"]), "tier": m.get("tier"), "tiers": m.get("tiers")}
+                          for m in a.get("modifiers") or [] if _top(m) or SOUGHT.search(" ".join(m["lines"]))]}
+
+
 def appraisal_summary(a: dict, comparison: dict) -> dict:
     """Is the item worth using, crafting on or selling? Facts from PoB; no prices (no trade searches)."""
     if not a or "error" in a:
@@ -491,8 +509,7 @@ def appraisal_summary(a: dict, comparison: dict) -> dict:
     best = opts[0] if opts else {}
     dps, ehp = best.get("main_skill_damage_percent") or 0, best.get("ehp_percent") or 0
     mods = a.get("modifiers") or []
-    # A modifier is "top" if it has the best tier this item level allows, or tier 1-2
-    top = [m for m in mods if m.get("tier") and (m["tier"] <= 2 or m["tier"] == m.get("bestTier"))]
+    top = [m for m in mods if _top(m)]
     weak = sorted((m for m in mods if m.get("tier") and m.get("bestTier")),
                   key=lambda m: -(m["tier"] - m["bestTier"]))
     weakest = weak[0] if weak and weak[0]["tier"] > weak[0]["bestTier"] else None

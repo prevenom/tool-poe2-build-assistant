@@ -163,6 +163,11 @@ const TRANSLATIONS = {
     "At {q} % quality: {skill} damage {pct} (the numbers here use the item's real quality)": "Bei {q} % Qualität: {skill}-Schaden {pct} (die Zahlen hier nutzen die echte Qualität des Items)",
     "Price check": "Preis prüfen", "Price": "Preis", "Exiled Exchange 2 · league {l}": "Exiled Exchange 2 · Liga {l}",
     "Starting Exiled Exchange 2 (up to half a minute)…": "Starte Exiled Exchange 2 (bis zu einer halben Minute) …",
+    "Wrong league: these prices are from {p}, your character plays in {c}.": "Falsche Liga: Diese Preise stammen aus {p}, dein Charakter spielt in {c}.",
+    "Change it on the program's own page: gear wheel, Price check, League, Save. Then close that page and check the price again.":
+      "Stell sie auf der eigenen Seite des Programms um: Zahnrad, Price check, Liga, Save. Schließ die Seite danach und prüfe den Preis noch einmal.",
+    "Change the league": "Liga umstellen",
+    "Probably decide the price, tick them below if they are not:": "Bestimmen wahrscheinlich den Preis, hake sie unten an, falls sie es nicht sind:",
     "Exiled Exchange 2 did not load. Try again.": "Exiled Exchange 2 wurde nicht geladen. Versuch es noch einmal.",
     "It asks the trade site itself; GGG tolerates such tools but does not approve them. League and filters: Shift + Space in the game.":
       "Es fragt die Handelsseite selbst ab; GGG duldet solche Tools, gibt sie aber nicht frei. Liga und Filter: Umschalt + Leertaste im Spiel.",
