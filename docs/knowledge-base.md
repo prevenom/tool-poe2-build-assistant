@@ -62,9 +62,18 @@ Torture and mana, by the rules in the game's texts. It tries many simple orders 
 **Shadow Assault without Ambush is measured** (three recordings, one boss with 196 readable Hits and one rare monster): a Final Strike deals about as much as
 one dash with one dagger, and each further Shade adds 0 to 20 % of a dash, not 100 %. Copies of an Ambush are still open.
 
-**Two ordinary boss fights** (all skills, 1.55 and 1.78 million life): Eclipse with 5 to 7 Shades out dealt about 280,000 to 345,000 damage per second, at or
-above the best run of the simulation (about 266,000 during Eclipse); with 1 to 3 Shades about 50,000. So Shades matter most during Eclipse, and the
-careful run is probably too careful there. The clips do not show which Hit came from a Shade, so `measured.json` stays as it is.
+**Three ordinary boss fights** (all skills; 1.55, 1.78 and 3.18 million life), damage per second during Eclipse:
+
+| Phase | Fight 1 | Fight 2 | Fight 3 |
+|---|---|---|---|
+| 1 to 4 Shades, boss not stunned | - | 52,000 | - |
+| about 5 to 7 Shades, boss not stunned | 272,000 | - | 166,000 |
+| boss Heavy Stunned, hardly any Darkness Remnants | - | 222,000 | - |
+| boss Heavy Stunned, many Darkness Remnants | 347,000 | - | 570,000 |
+
+An Engulfed target explodes when it is Immobilised (game text), so Blade of Night on a Heavy Stunned boss probably sets off explosion after explosion. That
+fits the Remnants and the slashes in the clips, but no Hit can be assigned to a skill, so it is a reading and not a measurement. The simulation knows neither
+Heavy Stun nor these explosions. `measured.json` stays as it is.
 
 How to measure: record a boss fight with one skill only. Bosses show a running damage number above the right end of the life bar (yellow after a critical
 Hit): its steps are the single Hits, which is far more precise than the bar. Without the number, read how much of the bar each Final Strike takes:
