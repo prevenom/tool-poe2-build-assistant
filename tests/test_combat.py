@@ -130,6 +130,33 @@ class HeavyStun(unittest.TestCase):
         self.assertEqual((hit["shades"], hit["damage"]), (1, 240 + 256))
 
 
+class BossLeaves(unittest.TestCase):
+    ECLIPSE = {"time": 0.5, "cost": 0, "glory": 100, "delay": 3, "drain": 7.6}
+
+    def test_no_damage_while_it_is_away(self):
+        f, log = fighter([STAB]), []
+        full, less = (combat.simulate(f, order("Stab"), BEST, 20, x, away=y)["dps"] for x, y in ((None, None), (log, (5, 5))))
+        self.assertAlmostEqual(less / full, 0.75, delta=0.05)
+        self.assertFalse([x for x in log if x["damage"] and 5.1 < x["t"] < 9.9])
+
+    def test_a_stunned_boss_leaves_after_the_stun(self):
+        f, log = fighter([Attack("Stab", 100, 100, 0.5, 0.5, stun=1)]), []
+        combat.simulate(f, order("Stab"), {**BEST, "stun_speed": 1, "stun_time": 6}, 20, log, away=(1, 5))
+        times = [x["t"] for x in log if x["damage"]]
+        self.assertTrue([x for x in times if 1 < x < 6])
+        self.assertFalse([x for x in times if 7 < x < 11])
+
+    def test_hold_keeps_eclipse_for_the_return(self):
+        f = fighter([STAB], eclipse=self.ECLIPSE, darkness_regen=25)
+        starts = []
+        for hold in (0, 8):
+            log: list = []
+            combat.simulate(f, {**order("Stab"), "hold": hold}, BEST, 30, log, away=(8, 5))
+            starts.append(next(x["t"] for x in log if x["what"] == "Eclipse"))
+        self.assertLess(starts[0], 8)
+        self.assertGreaterEqual(starts[1], 13)
+
+
 class Fight(unittest.TestCase):
     def test_range_and_best_order(self):
         weak = Attack("Weak", 50, 60, 0.5, 0.5)

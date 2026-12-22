@@ -19,6 +19,10 @@ SHADE_COPY = 0.5  # game text "Echoing Skills": the Echo deals 50 % less damage,
 SECONDS = 60
 CLOSE = 0.9  # orders within 10 % of the best one count as equally good
 STEP_LIMIT = 5000
+AWAY = 7            # seconds a boss was out of reach in a recorded fight ...
+AWAY_FIGHT = 30     # ... of about this length
+AWAY_STARTS = range(5, 21)
+HOLDS = (0, 2, 4, 6, 8)
 MAP_BOSS_POISE = 6 * 3.13  # PoB's Stun threshold of a map boss against a normal monster; stun_speed was measured against it
 
 # What the texts leave open: (key, careful value, best value, the best case as the end of "If ..."). A measurement in game replaces both (measured.json)
@@ -32,9 +36,9 @@ ASSUMPTIONS = (
     ("glory_when_full", False, True, "Darkness gained at the maximum still counts as Glory for Eclipse"),
     ("third_strike", False, True, "the third strike of Shadow Assault hits as well as its Shades"),
     ("high_alert", False, True, "a boss goes on High Alert after your Stealth like other enemies, so your bonuses against High Alert Enemies count"),
-    # Four recorded boss fights: the bar filled 2.2, 2.2 to 2.5, 2.8 and 5 times as fast as PoB's numbers for a level 82 map boss
+    # Five recorded boss fights: the bar filled 2.2 (twice), 2.2 to 2.5, 2.8 and 5 times as fast as PoB's numbers for a level 82 map boss
     ("stun_speed", 2.2, 5, "a boss's Stun bar fills {hi} times as fast as Path of Building says and not {lo} times"),
-    # One Heavy Stun ended after 3 s; two bosses died in theirs after 3.2 s and 4.3 s, with a bar that would have lasted about 6 s
+    # One Heavy Stun ended after 3 s; two bosses died in theirs after 3.2 s and 4.3 s, with a bar that would have lasted about 6 s; a fifth one held for about 5 s
     ("stun_time", 3, 6, "a Heavy Stun holds the boss for {hi} s and not {lo} s"),
     ("bursts", False, True, "every Hit of an Engulfing attack explodes on a Heavy Stunned boss, those of the second dagger and of your Shades included, and not only one per attack"),
     ("burst_darkness", False, True, "these explosions gain the Darkness bonus of the attack"),
@@ -241,11 +245,12 @@ def report(data: dict, build: dict, text: dict) -> dict:
                             + (f"; only {o['stunned']} while the boss is Heavy Stunned" if o["stunned"] else ""),
         **({"while_heavy_stunned": {"dps_careful_and_best": r["stunned_dps"], "first_stun_after_seconds": r["first_stun"],
                                     "heavy_stuns_in_60_seconds": r["per_minute"]["heavy_stuns"],
-                                    "meaning": "map boss; from four recorded fights and the game's texts, not from Path of Building"}}
+                                    "meaning": "map boss; from five recorded fights and the game's texts, not from Path of Building"}}
            if r["first_stun"] else {}),
         **({"nearly_as_good": f"{r['close']} other combinations of skills come within {100 - 100 * CLOSE:.0f} % of the best (see other_orders): the order found "
                               "is no clear winner, and a small change of gear can swap it. Compare items or passives only with one call of simulate_fight"}
            if r["close"] else {}),
+        "if_the_boss_leaves": _leaves_text(r["boss_leaves"]),
         "dps_by_source_careful_and_best": r["from"], "in_60_seconds": r["per_minute"],
         "percent_change_without": r["without"],
         "open_questions": r["open_questions"], "other_orders": r["alternatives"],
@@ -253,6 +258,17 @@ def report(data: dict, build: dict, text: dict) -> dict:
         "not_counted": [x.removeprefix("not counted: ") for x in f.notes] + ["Bleeding, Poison, Impale damage, Volatile Shades, '% increased damage with Shades'", "movement and dodging",
             "enemy armour holds back small Hits more than large ones: with weak weapons Ambushes are worth more, and Shade copies less, than shown"],
     }
+
+
+def _leaves_text(x: dict) -> dict:
+    out = {"dps_careful_and_best": x["leaves"], "dps_if_it_stays": x["stays"],
+           "meaning": f"a fight of {AWAY_FIGHT} s in which the boss cannot be Hit for {AWAY} s once; you leave Shades meanwhile. Assumes that Glory and the Stun bar stay"}
+    if x["hold"]:
+        out["eclipse"] = (f"keep Eclipse for the boss's return if it leaves within about {x['hold']} s, otherwise start it: "
+                          "{:+d} % (careful) to {:+d} % (best case) damage against always starting it".format(*x["change"][x["hold"]]))
+    elif x["change"]:
+        out["eclipse"] = "start Eclipse as soon as it is ready, even if the boss is about to leave: keeping it brings nothing"
+    return out
 
 
 def _order_text(o: dict) -> str:
@@ -324,8 +340,11 @@ def compare_report(before: tuple, after: tuple, text: dict) -> dict:
     return r
 
 
-def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: list | None = None, switches: frozenset = frozenset()) -> dict:
-    """Plays one order. switches: mechanics to leave out ("stealth", "darkness", "shades", "eclipse", "heavy_stun"), to see what each adds."""
+def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: list | None = None, switches: frozenset = frozenset(),
+             away: tuple | None = None) -> dict:
+    """Plays one order. switches: mechanics to leave out ("stealth", "darkness", "shades", "eclipse", "heavy_stun"), to see what each adds.
+    away: (second, length) in which the boss cannot be Hit, once; a Heavy Stunned boss leaves after the Stun. order["hold"]:
+    start no Eclipse in this many seconds before that."""
     by = {x.name: x for x in f.attacks}
     filler, striker = by[order["filler"]], by[order["ambush"]]
     refill = by.get(order.get("refill") or "")
@@ -335,11 +354,18 @@ def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: li
     waiting = {v.name: [] for v in f.vanish}                # remaining cooldowns; only the first one runs
     ec_end, ec_since, last, alert_until = False, 0.0, None, 0.0
     bar, stun_end, hard_until, first_stun = 0.0, 0.0, 0.0, None
+    left = None                                             # when the boss has left
     on_stunned = by.get(order.get("stunned") or "")
     total = {"attacks": 0.0, "ambush": 0.0, "shades": 0.0, "eclipse": 0.0, "explosions": 0.0}
     count = {"ambushes_from_stealth": 0, "attacks_during_eclipse": 0, "eclipses": 0, "eclipse_seconds": 0.0, "no_mana": 0, "darkness_spent": 0.0, "dark_torture": 0,
              "heavy_stuns": 0, "stunned_damage": 0.0, "stunned_seconds": 0.0}
     shade_on, dark_on = "shades" not in switches, "darkness" not in switches
+
+    def gone() -> bool:
+        nonlocal left
+        if away and left is None and t >= max(away[0], stun_end):
+            left = t
+        return left is not None and t < left + away[1]
 
     def gain(x: float):
         nonlocal darkness, glory
@@ -397,6 +423,8 @@ def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: li
     def hit(x: Attack, ambushing: bool, spent: float, where: str) -> float:
         """Damage of one use at this moment, split into your own part and the Shades'."""
         nonlocal combo, engulfed, bar, stun_end, hard_until, first_stun
+        if gone():
+            return 0.0
         more = 1 + spent * f.more_per_darkness if dark_on else 1
         own = copies = 0.0
 
@@ -453,6 +481,18 @@ def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: li
         if t >= seconds:
             break
         can_vanish = [v for v in f.vanish if "stealth" not in switches and len(waiting[v.name]) < v.uses and mana >= v.cost]
+        if gone():                                          # leave Shades for the boss's return, otherwise wait
+            last = None
+            if can_vanish:
+                v = max(can_vanish, key=lambda v: v.darkness)
+                mana -= v.cost
+                wait(v.time)
+                waiting[v.name].append(v.cooldown)
+                add_shade(v.shade)
+                gain(v.darkness)
+            else:
+                wait(min(0.1, left + away[1] - t))
+            continue
         use = on_stunned if on_stunned and t < stun_end else None
         if ec_end:
             x = use or striker
@@ -465,7 +505,8 @@ def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: li
             count["attacks_during_eclipse"] += 1
             last = x.name
             continue
-        if f.eclipse and "eclipse" not in switches and glory >= f.eclipse["glory"] and darkness >= 0.9 * f.max_darkness and mana >= f.eclipse["cost"] \
+        hold = away and left is None and t > max(away[0], stun_end) - order.get("hold", 0)
+        if f.eclipse and "eclipse" not in switches and not hold and glory >= f.eclipse["glory"] and darkness >= 0.9 * f.max_darkness and mana >= f.eclipse["cost"] \
                 and len(shades) >= min(order["eclipse_shades"], f.shade_limit if shade_on else 0):
             mana -= f.eclipse["cost"]
             wait(f.eclipse["time"] + a["pause"])
@@ -533,6 +574,19 @@ def orders(f: Fighter) -> list[dict]:
         engulfers) if r != a.name and not (n == a.name == b.name)]
 
 
+def boss_leaves(f: Fighter, order: dict) -> dict:
+    """A shorter fight in which the boss is out of reach once: what that costs, and in how many seconds before it Eclipse is better
+    kept. The mean over many moments of leaving, because one moment can just fit an Eclipse in."""
+    runs = assumptions(False), assumptions(True)
+
+    def mean(a: dict, hold: int) -> float:
+        return sum(simulate(f, {**order, "hold": hold}, a, AWAY_FIGHT, away=(s, AWAY))["dps"] for s in AWAY_STARTS) / len(AWAY_STARTS)
+    by_hold = {h: [mean(a, h) for a in runs] for h in (HOLDS if f.eclipse else (0,))}
+    best = max(by_hold, key=lambda h: (by_hold[h][0] * by_hold[h][1], -h))
+    return {"stays": [round(simulate(f, order, a, AWAY_FIGHT)["dps"]) for a in runs], "leaves": [round(x) for x in by_hold[0]], "hold": best,
+            "change": {h: [round(100 * (x / y - 1)) if y else 0 for x, y in zip(v, by_hold[0])] for h, v in by_hold.items() if h}}
+
+
 def fight(f: Fighter) -> dict:
     """The best order, its damage in both runs, and what each mechanic and each open question is worth."""
     if not f.attacks:
@@ -572,7 +626,7 @@ def fight(f: Fighter) -> dict:
                                                                          "dark_torture", "no_mana", "darkness_spent", "heavy_stuns")},
         "stunned_dps": [round(x["stunned_damage"] / x["stunned_seconds"]) if x["stunned_seconds"] else 0 for x in (low, high)],
         "first_stun": [round(x["first_stun"], 1) if x["first_stun"] else None for x in (low, high)] if low["first_stun"] or high["first_stun"] else None,
-        "without": without, "close": sum(v >= CLOSE * max(ranking.values()) for v in ranking.values()) - 1, "open_questions": [text for _, text in sorted(spread, key=lambda x: (x[0] < 0, -abs(x[0])))],
+        "boss_leaves": boss_leaves(f, order), "without": without, "close": sum(v >= CLOSE * max(ranking.values()) for v in ranking.values()) - 1, "open_questions": [text for _, text in sorted(spread, key=lambda x: (x[0] < 0, -abs(x[0])))],
         "alternatives": [{"between": k[0], "ambush": k[1], "dps_about": v} for k, v in list(ranking.items())[:4]], "notes": f.notes,
     }
 
