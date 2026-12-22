@@ -165,7 +165,8 @@
    "effect": "A debuff (6 s) that Blinds. Impaling the target gives you Darkness. When the target dies, is Immobilised, or the debuff is Consumed, it explodes and leaves a Darkness Remnant.",
    "formula": "1 Darkness per Impale inflicted, up to 50 per second. A volley of 20 Impales on one Engulfed target gives 20 Darkness.",
    "conditions": [
-    "Rare enemies: can be Consumed 1 more time before it is gone, Unique enemies 2 more times"
+    "Rare enemies: can be Consumed 1 more time before it is gone, Unique enemies 2 more times",
+    "Heavy Stun is a way to Immobilise a boss: use Blade of Night while the boss is Heavy Stunned"
    ],
    "fed_by": [
     "Blade of Night",
@@ -182,7 +183,8 @@
    "pob_note": "Neither the debuff nor the Darkness from it exists in PoB.",
    "status": "documented",
    "open_questions": [
-    "Whether Impales inflicted above the Impale limit still give Darkness"
+    "Whether Impales inflicted above the Impale limit still give Darkness",
+    "Whether every Engulfing Hit on a target that is already Immobilised explodes at once: recorded boss fights suggest it, not proven"
    ],
    "sources": [
     "game data (via Path of Building)",

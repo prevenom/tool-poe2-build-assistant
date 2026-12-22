@@ -1,7 +1,7 @@
 """A simulated fight against one boss for Shadow builds that live on Darkness, Ambush and Shades.
 
 PoB supplies damage, speed, cost and cooldown of every attack (combat.lua). This file adds what PoB leaves out: Stealth,
-Ambush, Darkness, Shade copies, Eclipse, Dark Torture and running out of mana. The rules are the game's own texts; where
+Ambush, Darkness, Shade copies, Eclipse, Dark Torture, Heavy Stun with the explosions of Engulfed in Darkness, and running out of mana. The rules are the game's own texts; where
 they leave something open, a "careful" and a "best" run bracket it (ASSUMPTIONS). Damage is an average (no random crits)
 against the enemy set in PoB, attacking all the time.
 
@@ -19,6 +19,7 @@ SHADE_COPY = 0.5  # game text "Echoing Skills": the Echo deals 50 % less damage,
 SECONDS = 60
 CLOSE = 0.9  # orders within 10 % of the best one count as equally good
 STEP_LIMIT = 5000
+MAP_BOSS_POISE = 6 * 3.13  # PoB's Stun threshold of a map boss against a normal monster; stun_speed was measured against it
 
 # What the texts leave open: (key, careful value, best value, the best case as the end of "If ..."). A measurement in game replaces both (measured.json)
 MEASURED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "knowledge_data", "measured.json")
@@ -31,6 +32,12 @@ ASSUMPTIONS = (
     ("glory_when_full", False, True, "Darkness gained at the maximum still counts as Glory for Eclipse"),
     ("third_strike", False, True, "the third strike of Shadow Assault hits as well as its Shades"),
     ("high_alert", False, True, "a boss goes on High Alert after your Stealth like other enemies, so your bonuses against High Alert Enemies count"),
+    # Three recorded boss fights: the bar filled 2.2, 2.8 and 5 times as fast as PoB's numbers for a level 82 map boss
+    ("stun_speed", 2.2, 5, "a boss's Stun bar fills {hi} times as fast as Path of Building says and not {lo} times"),
+    # One Heavy Stun ended after 3 s; another was still at 78 % after 3.2 s, which makes about 6 s
+    ("stun_time", 3, 6, "a Heavy Stun holds the boss for {hi} s and not {lo} s"),
+    ("bursts", False, True, "every Hit of an Engulfing attack explodes on a Heavy Stunned boss, those of the second dagger and of your Shades included, and not only one per attack"),
+    ("burst_darkness", False, True, "these explosions gain the Darkness bonus of the attack"),
     ("pause", 0.15, 0.0, "you lose {hi:g} s at every change between skills and not {lo:g} s"),
 )
 
@@ -93,6 +100,9 @@ class Attack:
     impales: float = 0       # Impales of one use on an Engulfed target: 1 Darkness each
     engulfs: float = 0       # seconds of Engulfed in Darkness
     torture: bool = False
+    hits: int = 1            # 2: both daggers hit
+    stun: float = 0          # % of the Stun bar per point of damage, as PoB has it for a map boss
+    burst: float = 0         # damage of one explosion of Engulfed in Darkness
     alert: dict = field(default_factory=dict)  # factors against a High Alert enemy: normal, ambush, dash, dash_ambush
 
 
@@ -122,6 +132,9 @@ class Fighter:
     eclipse: dict | None = None   # time, cost, delay (s before the drain), drain (per second), glory
     notes: list = field(default_factory=list)
     alert_time: float = 8         # seconds an enemy stays on High Alert after Stealth
+    stun_again: float = 6         # after a Heavy Stun the next one needs this many times the damage ...
+    stun_again_time: float = 16.5  # ... for this many seconds
+    remnant: float = 3            # Darkness from one Remnant
 
 
 def _uses(skill: dict, part: dict) -> int:
@@ -178,11 +191,15 @@ def fighter(data: dict, build: dict, text: dict) -> Fighter:
             amb = damage(ambushing, "ambush")
         a = Attack(s["name"], damage(first, "normal"), amb, 1 / first["normal"]["speed"], 1 / ambushing["ambush"]["speed"], first["normal"]["cost"],
                    fact.get("melee", False), first["normal"]["leech"], torture="Dark Torture" in s["supports"])
+        if first["normal"]["perUse"]:
+            a.stun = first["normal"].get("stun", 0) / first["normal"]["perUse"] * data["stats"].get("poise", MAP_BOSS_POISE) / MAP_BOSS_POISE
+        a.hits = 2 if dual and "display_skill_hits_with_both_weapons_when_dual_wielding" in ambushing["stats"] else 1
         if fact.get("impales"):
             count = next((float(m.group(1)) for p in fact["gem"]["parts"] for x in p["lines"] if (m := re.search(r"Fires (\d+) Projectiles", x))), 1)
             a.impales = count * (1.35 if dual and s["name"] == "Ethereal Knives" else 1)
         if fact.get("engulfs"):
-            a.engulfs = next((p["normal"].get("duration") for p in s["parts"] if p["label"] == "Grasp of Darkness"), None) or 6
+            grasp = next((p["normal"] for p in s["parts"] if p["label"] == "Grasp of Darkness"), {})
+            a.engulfs, a.burst = grasp.get("duration") or 6, grasp.get("perUse") or 0
         dash = next((p for p in s["parts"] if "skill_duplicants_ignore_inherent_damage_penalty" in p["stats"]), None)
         if dash:
             a.dash, a.dash_damage, a.dash_ambush, a.dash_time = True, damage(dash, "normal", True), damage(dash, "ambush", True), 1 / dash["normal"]["speed"]
@@ -201,7 +218,8 @@ def fighter(data: dict, build: dict, text: dict) -> Fighter:
         notes.append("not counted: Into the Shadows (needs an enemy Hit)")
     return Fighter(attacks, vanish, c["BaseMaximumDarkness"] + best_level, regen, c["BaseMoreDamagePerDarkness"] / 100 * (1 + (effect + effect_lines) / 100),
                    int(f.shade_limit), base_life * longer, data["stats"]["mana"], data["stats"]["manaRegen"], eclipse, notes,
-                   c.get("HighAlertOnStealthBrokenDuration") or 8)
+                   c.get("HighAlertOnStealthBrokenDuration") or 8, 1 + c.get("HeavyStunThresholdModifier", 500) / 100,
+                   c.get("HeavyStunModifierDuration") or 16.5, c.get("BaseDarknessFromRemnants") or 3)
 
 
 def report(data: dict, build: dict, text: dict) -> dict:
@@ -219,7 +237,12 @@ def report(data: dict, build: dict, text: dict) -> dict:
         "path_of_building": f"{r['plain']['skill']} alone: {r['plain']['dps']} DPS without Ambush, Darkness and Shades",
         "best_order_found": f"{o['filler']} all the time; enter Stealth at {100 * o['threshold']:.0f} % Darkness and Ambush with {o['ambush']}"
                             + (f"; {o['refill']} on the Engulfed boss to refill Darkness" if o["refill"] else "")
-                            + ("; Eclipse as soon as Glory is full" + (f" and at least {o['eclipse_shades']} Shades are out" if o["eclipse_shades"] else "") if f.eclipse else ""),
+                            + ("; Eclipse as soon as Glory is full" + (f" and at least {o['eclipse_shades']} Shades are out" if o["eclipse_shades"] else "") if f.eclipse else "")
+                            + (f"; only {o['stunned']} while the boss is Heavy Stunned" if o["stunned"] else ""),
+        **({"while_heavy_stunned": {"dps_careful_and_best": r["stunned_dps"], "first_stun_after_seconds": r["first_stun"],
+                                    "heavy_stuns_in_60_seconds": r["per_minute"]["heavy_stuns"],
+                                    "meaning": "map boss; from three recorded fights and the game's texts, not from Path of Building"}}
+           if r["first_stun"] else {}),
         **({"nearly_as_good": f"{r['close']} other combinations of skills come within {100 - 100 * CLOSE:.0f} % of the best (see other_orders): the order found "
                               "is no clear winner, and a small change of gear can swap it. Compare items or passives only with one call of simulate_fight"}
            if r["close"] else {}),
@@ -302,7 +325,7 @@ def compare_report(before: tuple, after: tuple, text: dict) -> dict:
 
 
 def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: list | None = None, switches: frozenset = frozenset()) -> dict:
-    """Plays one order. switches: mechanics to leave out ("stealth", "darkness", "shades", "eclipse"), to see what each adds."""
+    """Plays one order. switches: mechanics to leave out ("stealth", "darkness", "shades", "eclipse", "heavy_stun"), to see what each adds."""
     by = {x.name: x for x in f.attacks}
     filler, striker = by[order["filler"]], by[order["ambush"]]
     refill = by.get(order.get("refill") or "")
@@ -311,8 +334,11 @@ def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: li
     shades: list = []                                       # times at which they expire
     waiting = {v.name: [] for v in f.vanish}                # remaining cooldowns; only the first one runs
     ec_end, ec_since, last, alert_until = False, 0.0, None, 0.0
-    total = {"attacks": 0.0, "ambush": 0.0, "shades": 0.0, "eclipse": 0.0}
-    count = {"ambushes_from_stealth": 0, "attacks_during_eclipse": 0, "eclipses": 0, "eclipse_seconds": 0.0, "no_mana": 0, "darkness_spent": 0.0, "dark_torture": 0}
+    bar, stun_end, hard_until, first_stun = 0.0, 0.0, 0.0, None
+    on_stunned = by.get(order.get("stunned") or "")
+    total = {"attacks": 0.0, "ambush": 0.0, "shades": 0.0, "eclipse": 0.0, "explosions": 0.0}
+    count = {"ambushes_from_stealth": 0, "attacks_during_eclipse": 0, "eclipses": 0, "eclipse_seconds": 0.0, "no_mana": 0, "darkness_spent": 0.0, "dark_torture": 0,
+             "heavy_stuns": 0, "stunned_damage": 0.0, "stunned_seconds": 0.0}
     shade_on, dark_on = "shades" not in switches, "darkness" not in switches
 
     def gain(x: float):
@@ -335,6 +361,7 @@ def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: li
 
     def wait(dt: float, leech: float = 0, stealth: bool = False):
         nonlocal t, mana, darkness, ec_end, ec_since, shades
+        count["stunned_seconds"] += max(min(t + dt, stun_end) - t, 0)
         t += dt
         gain(f.darkness_regen * dt)
         mana = min(mana + (f.mana_regen + leech) * dt, f.mana)
@@ -369,7 +396,7 @@ def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: li
 
     def hit(x: Attack, ambushing: bool, spent: float, where: str) -> float:
         """Damage of one use at this moment, split into your own part and the Shades'."""
-        nonlocal combo, engulfed
+        nonlocal combo, engulfed, bar, stun_end, hard_until, first_stun
         more = 1 + spent * f.more_per_darkness if dark_on else 1
         own = copies = 0.0
 
@@ -397,7 +424,25 @@ def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: li
         total["eclipse" if where == "eclipse" else ("ambush" if ambushing else "attacks")] += own + (copies if where == "eclipse" else 0)
         if where != "eclipse":
             total["shades"] += copies
-        return own + copies
+        # Heavy Stun: an Engulfed target explodes when it is Immobilised, and leaves a Remnant
+        bursts, stunned = 0.0, t < stun_end
+        if stunned:
+            if x.engulfs:
+                bursts = x.hits * (1 + (len(shades) * a["reach"] if ambushing and x.melee else 0)) if a["bursts"] else 1
+        elif "heavy_stun" not in switches:
+            bar += (own + copies) * x.stun * a["stun_speed"] / (f.stun_again if t < hard_until else 1)
+            if bar >= 100:
+                bar, stun_end, hard_until = 0.0, t + a["stun_time"], t + f.stun_again_time
+                count["heavy_stuns"] += 1
+                first_stun = t if first_stun is None else first_stun
+                bursts = 1 if engulfed > t else 0
+        blast = bursts * (x.burst or max(y.burst for y in f.attacks)) * (more if ambushing and a["burst_darkness"] else 1)
+        if bursts:
+            gain(bursts * f.remnant)
+            total["explosions"] += blast
+        if stunned:
+            count["stunned_damage"] += own + copies + blast
+        return own + copies + blast
 
     def use_time(x: Attack, ambushing: bool) -> float:
         if x.dash and (ambushing or combo % (2 + x.finals) >= 2):
@@ -408,8 +453,10 @@ def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: li
         if t >= seconds:
             break
         can_vanish = [v for v in f.vanish if "stealth" not in switches and len(waiting[v.name]) < v.uses and mana >= v.cost]
+        use = on_stunned if on_stunned and t < stun_end else None
         if ec_end:
-            x = striker if mana >= striker.cost else free or striker
+            x = use or striker
+            x = x if mana >= x.cost else free or striker
             if last != x.name:
                 wait(a["pause"])
             mana -= x.cost
@@ -446,7 +493,9 @@ def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: li
             alert_until = t + f.alert_time                  # the Hit has ended Stealth
             last = x.name
             continue
-        if refill and engulfed > t + refill.time and darkness <= f.max_darkness - refill.impales * a["impales"] and mana >= refill.cost:
+        if use:
+            x = use
+        elif refill and engulfed > t + refill.time and darkness <= f.max_darkness - refill.impales * a["impales"] and mana >= refill.cost:
             x = refill
         else:
             x = filler
@@ -469,15 +518,19 @@ def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: li
         say(x.name, hit(x, torture, spent, "ambush" if torture else "attacks"))
         last = x.name
     dps = {k: v / t for k, v in total.items()}
-    return {"dps": sum(dps.values()), "from": dps, **count, "seconds": t}
+    return {"dps": sum(dps.values()), "from": dps, **count, "seconds": t, "first_stun": first_stun}
 
 
 def orders(f: Fighter) -> list[dict]:
-    """The simple orders to try. filler: used between Ambushes; refill: Impales an Engulfed boss for Darkness."""
+    """The simple orders to try. filler: used between Ambushes; refill: Impales an Engulfed boss for Darkness; stunned: used
+    alone while the boss is Heavy Stunned. (Holding Eclipse back until the Stun bar is half full was tried on one build: no gain.)"""
     melee = [x for x in f.attacks if x.melee] or f.attacks
     refills = [None] + [x.name for x in f.attacks if x.impales and any(y.engulfs for y in f.attacks)]
-    return [{"filler": a.name, "ambush": b.name, "refill": r, "threshold": h, "eclipse_shades": e} for a, b, r, h, e in itertools.product(
-        f.attacks, melee, refills, (0.0, 0.4, 0.7, 1.0) if f.vanish else (1.0,), (0, f.shade_limit) if f.eclipse else (0,)) if r != a.name]
+    stuns = any(x.stun for x in f.attacks)
+    engulfers = [None] + [x.name for x in f.attacks if stuns and x.burst]
+    return [{"filler": a.name, "ambush": b.name, "refill": r, "threshold": h, "eclipse_shades": e, "stunned": n} for a, b, r, h, e, n in itertools.product(
+        f.attacks, melee, refills, (0.0, 0.4, 0.7, 1.0) if f.vanish else (1.0,), (0, f.shade_limit) if f.eclipse else (0,),
+        engulfers) if r != a.name and not (n == a.name == b.name)]
 
 
 def fight(f: Fighter) -> dict:
@@ -492,8 +545,8 @@ def fight(f: Fighter) -> dict:
     low, high = simulate(f, order, careful, log=log), simulate(f, order, best)
     middle = (low["dps"] + high["dps"]) / 2
     without = {}
-    for name in ("stealth", "eclipse", "darkness", "shades"):
-        if (name == "eclipse" and not f.eclipse) or (name == "stealth" and not f.vanish):
+    for name in ("stealth", "eclipse", "darkness", "shades", "heavy_stun"):
+        if (name == "eclipse" and not f.eclipse) or (name == "stealth" and not f.vanish) or (name == "heavy_stun" and not low["heavy_stuns"] + high["heavy_stuns"]):
             continue
         s = frozenset([name])
         # Without the mechanic you would play differently: take the best order again
@@ -516,7 +569,9 @@ def fight(f: Fighter) -> dict:
         "plain": {"skill": plain.name, "dps": round(plain.normal / plain.time)},
         "from": {k: [round(low["from"][k]), round(high["from"][k])] for k in low["from"]},
         "per_minute": {k: [round(low[k], 1), round(high[k], 1)] for k in ("ambushes_from_stealth", "eclipses", "attacks_during_eclipse", "eclipse_seconds",
-                                                                         "dark_torture", "no_mana", "darkness_spent")},
+                                                                         "dark_torture", "no_mana", "darkness_spent", "heavy_stuns")},
+        "stunned_dps": [round(x["stunned_damage"] / x["stunned_seconds"]) if x["stunned_seconds"] else 0 for x in (low, high)],
+        "first_stun": [round(x["first_stun"], 1) if x["first_stun"] else None for x in (low, high)] if low["first_stun"] or high["first_stun"] else None,
         "without": without, "close": sum(v >= CLOSE * max(ranking.values()) for v in ranking.values()) - 1, "open_questions": [text for _, text in sorted(spread, key=lambda x: (x[0] < 0, -abs(x[0])))],
         "alternatives": [{"between": k[0], "ambush": k[1], "dps_about": v} for k, v in list(ranking.items())[:4]], "notes": f.notes,
     }

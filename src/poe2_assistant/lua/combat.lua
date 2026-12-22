@@ -64,7 +64,8 @@ local function numbers(o)
 	if not o then return nil end
 	local speed = o.HitSpeed or o.Speed or 0
 	return { perUse = o.AverageDamage or 0, speed = speed, castRate = o.CastRate, cooldown = o.Cooldown, uses = o.StoredUses,
-		cost = o.ManaCost or 0, crit = o.CritChance or 0, dps = C.dps(o), duration = o.Duration, leech = o.ManaLeechGainRate or 0 }
+		cost = o.ManaCost or 0, crit = o.CritChance or 0, dps = C.dps(o), duration = o.Duration, leech = o.ManaLeechGainRate or 0,
+		stun = o.HeavyStunBuildupAvg or 0 }
 end
 
 -- Stats of a stat set at the gem's level, for what PoB itself does not use
@@ -121,7 +122,9 @@ end
 rebuild()
 measure("normal")
 local main = build.calcsTab.mainOutput
-local stats = { mana = main.Mana or 0, manaRegen = main.ManaRegenRecovery or 0 }
+local stats = { mana = main.Mana or 0, manaRegen = main.ManaRegenRecovery or 0,
+	-- How much harder than a normal monster the enemy set in PoB is to Heavy Stun
+	poise = build.calcsTab.mainEnv.enemyDB:More(nil, "PoiseThreshold") }
 if #ambush > 0 then rebuild(ambush) end
 measure("ambush")
 if #alert > 0 then

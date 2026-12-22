@@ -11,7 +11,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from poe2_assistant import combat  # noqa: E402
 from poe2_assistant.combat import Attack, Fighter, Vanish  # noqa: E402
 
-BEST = {"dash_copies": 1.0, "dash_daggers": 2, "shades_live": 1.0, "reach": 1.0, "impales": 1.0, "glory_when_full": True, "third_strike": False, "high_alert": True, "pause": 0.0}
+BEST = {"dash_copies": 1.0, "dash_daggers": 2, "shades_live": 1.0, "reach": 1.0, "impales": 1.0, "glory_when_full": True, "third_strike": False, "high_alert": True, "pause": 0.0,
+        "stun_speed": 1, "stun_time": 3, "bursts": True, "burst_darkness": True}
 
 
 def fighter(attacks, vanish=(), eclipse=None, **kw):
@@ -89,6 +90,44 @@ class Rules(unittest.TestCase):
         f = fighter([Attack("Night", 100, 100, 0.5, 0.5, engulfs=6), Attack("Knives", 50, 50, 0.5, 0.5, melee=False, impales=10)])
         _, log = play(f, order("Night", refill="Knives"), 3)
         self.assertEqual([x["darkness"] for x in log[:5]], [0, 10, 20, 30, 30])
+
+
+class HeavyStun(unittest.TestCase):
+    # 100 damage fill 20 % of the bar: the fifth Hit stuns
+    NIGHT = Attack("Night", 100, 100, 0.5, 0.5, engulfs=6, hits=2, stun=0.2, burst=40)
+
+    def test_explodes_when_stunned_and_at_every_hit_after_it(self):
+        r, log = play(fighter([self.NIGHT]), order("Night"), 8.5)
+        self.assertEqual([x["damage"] for x in log], [100] * 4 + [140] + [180] * 5 + [100] * 7)
+        # One Remnant, then two per attack, 3 Darkness each
+        self.assertEqual([x["darkness"] for x in log[3:7]], [0, 3, 9, 15])
+        self.assertEqual((r["heavy_stuns"], r["first_stun"], round(r["from"]["explosions"] * r["seconds"])), (1, 2.5, 440))
+
+    def test_careful_run_has_one_explosion_per_attack(self):
+        self.assertEqual(play(fighter([self.NIGHT]), order("Night"), 4, bursts=False)[1][5]["damage"], 140)
+
+    def test_the_next_stun_needs_six_times_the_damage(self):
+        # Stunned from 2.5 to 5.5 s, then 30 Hits (15 s) instead of 5
+        r = [play(fighter([self.NIGHT]), order("Night"), s)[0]["heavy_stuns"] for s in (18, 21)]
+        self.assertEqual(r, [1, 2])
+
+    def test_no_explosion_without_engulfed(self):
+        r, log = play(fighter([Attack("Stab", 100, 100, 0.5, 0.5, stun=0.2)]), order("Stab"), 5)
+        self.assertEqual({x["damage"] for x in log}, {100})
+        self.assertEqual(r["heavy_stuns"], 1)
+
+    def test_switches_to_the_engulfing_attack(self):
+        f = fighter([Attack("Stab", 100, 100, 0.5, 0.5, stun=0.2), self.NIGHT])
+        _, log = play(f, order("Stab", stunned="Night"), 7)
+        self.assertEqual([x["what"] for x in log[4:12]], ["Stab"] + ["Night"] * 6 + ["Stab"])
+
+    def test_shade_copies_explode_too(self):
+        f = fighter([self.NIGHT], eclipse={"time": 1, "cost": 0, "glory": 30, "delay": 30, "drain": 10}, darkness_regen=30, shade_time=60)
+        f.vanish = [Vanish("Shroud", 0.5, 100, 1, 0, 30, 60)]
+        _, log = play(f, order("Night"), 8, stun_time=60)
+        hit = next(x for x in reversed(log) if "(Eclipse)" in x["what"])
+        # 160 with full Darkness, one Shade copies half of it; 2 x 2 explosions of 40 x 1.6
+        self.assertEqual((hit["shades"], hit["damage"]), (1, 240 + 256))
 
 
 class Fight(unittest.TestCase):

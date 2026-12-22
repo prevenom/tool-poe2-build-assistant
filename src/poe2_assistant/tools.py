@@ -27,7 +27,7 @@ TOOLS = [
         "function": {
             "name": "simulate_fight",
             "description": "Plays a 60 second boss fight with this Shadow build including what Path of Building leaves out: Stealth, Ambush, Darkness, "
-                           "Shade copies, Eclipse, mana. Returns a damage range, the best order of skills found, what each mechanic adds and which "
+                           "Shade copies, Eclipse, Heavy Stun with the explosions of Engulfed, mana. Returns a damage range, the best order of skills found, what each mechanic adds and which "
                            "open question matters most. Use it for 'how much damage do I really do', 'in which order should I use my skills', "
                            "'what do my Shades or Eclipse add'. With item_nr it compares the fight with and without a pasted item instead, "
                            "with remove_passives and add_passives a change of the passive tree, always with the same order of skills on both "

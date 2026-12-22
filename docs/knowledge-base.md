@@ -38,7 +38,7 @@ local model about them with `python tests/ask_questions.py <folder> --catalogue 
 
 `simulate_fight` (`combat.py`, `lua/combat.lua`) plays 60 seconds against one boss. PoB supplies damage, speed, cost and cooldown of every part of every
 attack, once more with the "with Ambushing Skills" bonuses it otherwise drops. The simulation adds Stealth, Ambush, Darkness, Shade copies, Eclipse, Dark
-Torture and mana, by the rules in the game's texts. It tries many simple orders of skills and reports the best one.
+Torture, Heavy Stun and mana, by the rules in the game's texts. It tries many simple orders of skills and reports the best one.
 
 - **The result is a range.** `ASSUMPTIONS` lists what the texts leave open; a careful and a best run bracket it, and the result says how much each
   open question matters.
@@ -50,6 +50,10 @@ Torture and mana, by the rules in the game's texts. It tries many simple orders 
   about Ambush, Darkness, Shades, Stealth, High Alert, Eclipse or Glory.
 - **High Alert:** the game puts nearby enemies on High Alert for 8 s when Stealth is broken. Bonuses against High Alert Enemies count in that time in the
   best run only, because nobody has measured yet whether bosses take it.
+- **Heavy Stun:** damage fills the boss's Stun bar; at 100 % it is Heavy Stunned. An Engulfed target explodes then (game text), and the simulation lets
+  every further attack that Engulfs explode again as long as the Stun lasts, each time with a Remnant. After a Heavy Stun the next one needs six
+  times the damage for 16.5 s (game constants, and it fits the second recording). `while_heavy_stunned` gives the damage in that time.
+  Speed of the bar, length of the Stun and number of explosions are ranges from the recordings below, always for a map boss.
 - **Differences below about 5 %** say nothing: the timing of Eclipse and Stealth moves the result by that much.
 - **Not covered:** Blade Vortex, Poison, Bleeding, Impale damage, Traps, skills that wait for an enemy Hit, movement, and that enemy
   armour holds back small Hits more than large ones. It is not PoB's DPS and no promise.
@@ -72,8 +76,19 @@ one dash with one dagger, and each further Shade adds 0 to 20 % of a dash, not 1
 | boss Heavy Stunned, many Darkness Remnants | 347,000 | - | 570,000 |
 
 An Engulfed target explodes when it is Immobilised (game text), so Blade of Night on a Heavy Stunned boss probably sets off explosion after explosion. That
-fits the Remnants and the slashes in the clips, but no Hit can be assigned to a skill, so it is a reading and not a measurement. The simulation knows neither
-Heavy Stun nor these explosions. `measured.json` stays as it is.
+fits the Remnants and the slashes in the clips, but no Hit can be assigned to a skill, so it is a reading and not a measurement.
+
+What the same clips say about the Stun bar:
+
+| | Fight 1 | Fight 2 | Fight 3 |
+|---|---|---|---|
+| damage until the bar was full | 830,000 | 457,000 | 1,050,000 |
+| speed against PoB's number for a level 82 map boss | 2.8 times | 5.0 times | 2.2 times |
+| length of the Heavy Stun | over 1.5 s (boss died) | 3 s | over 3.2 s (bar still at 78 %, boss died) |
+
+The levels of the three bosses are unknown, so part of the difference in speed can be their lower Stun threshold. For this build the simulation gives up to
+411,000 damage per second on the stunned boss in the best run (recorded: 222,000 to 570,000), but only 20,000 in the careful one, where the Stun comes late and
+outside Eclipse. It also says: Blade of Night is the better attack during a Heavy Stun, and holding Eclipse back until the bar is half full does not pay.
 
 How to measure: record a boss fight with one skill only. Bosses show a running damage number above the right end of the life bar (yellow after a critical
 Hit): its steps are the single Hits, which is far more precise than the bar. Without the number, read how much of the bar each Final Strike takes:
