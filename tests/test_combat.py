@@ -134,6 +134,12 @@ class Measuring(unittest.TestCase):
         _, log = play(f, order("Stab"), 12, high_alert=False)
         self.assertEqual(log[1]["damage"], 100)
 
+    def test_open_questions_are_sentences(self):
+        for key, lo, hi, text in combat._assumptions():
+            s = combat.open_question(text, lo, hi, 40)
+            self.assertTrue(s.startswith("Not known: if ") and "40 % higher than the careful number" in s and "{" not in s, s)
+        self.assertIn("side effect", combat.open_question("x", 0, 1, -17))
+
 
 class Compare(unittest.TestCase):
     def test_same_orders_on_both_sides(self):

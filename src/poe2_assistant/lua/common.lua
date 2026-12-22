@@ -561,10 +561,11 @@ function M.respec(removed, added)
 			if not best or best.size >= 1000 then
 				return "No passive named '" .. name .. "' that " .. (taking and "is allocated." or "can be allocated.")
 			end
-			local entry = { name = best.node.dn, points = 0, with = {} }
+			local entry = { name = best.node.dn, points = 0, with = {}, lines = {} }
 			for _, n in ipairs(taking and best.node.depends or best.node.path) do
 				entry.points = entry.points + 1
 				if n ~= best.node then entry.with[#entry.with + 1] = n.dn end
+				for _, line in ipairs(n.isAttribute and {} or n.sd or {}) do entry.lines[#entry.lines + 1] = line end
 			end
 			if taking then spec:DeallocNode(best.node) else spec:AllocNode(best.node) end
 			entry.removed = taking

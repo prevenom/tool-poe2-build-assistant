@@ -287,6 +287,33 @@ class CondensePassives(unittest.TestCase):
         self.assertEqual([(x["kind"], x["in_rune"]) for x in f["only_source_of_leech"]], [("life", False), ("mana", True)])
         self.assertIn("29.9 per second", f["leech_warning"])
 
+    def test_leech_left_out_of_an_answer(self):
+        from poe2_assistant.agent import leech_left_out
+        only = [{"kind": "life", "per_second": 54.4, "in_rune": False}, {"kind": "mana", "per_second": 58.9, "in_rune": True}]
+        self.assertEqual(len(leech_left_out("Look for 300 DPS.", only)), 2)
+        left = leech_left_out("Lebensleech von 9,37 % (einzige Quelle)", only, german=True)
+        self.assertEqual(len(left), 1)
+        self.assertIn("Mana-Leech (58.9", left[0])
+        self.assertEqual(leech_left_out("Keep life leech; the mana leech is in a rune, socket it again.", only), [])
+        self.assertEqual(leech_left_out("Leeches 9% of Physical Damage as Life", only[:1]), [])
+        self.assertEqual(leech_left_out("Anything", []), [])
+
+    def test_looked_up_passive_points_to_the_rating(self):
+        from poe2_assistant.tools import with_passive_hint
+        texts = {"nodes": [{"name": "A Debt to Darkness"}]}
+        self.assertIn("evaluate_passive", with_passive_hint({"entries": []}, texts, " a debt to darkness ")["next_step"])
+        self.assertEqual(with_passive_hint({"entries": []}, texts, "Darkness"), {"entries": []})
+
+    def test_simulation_comes_before_pobs_zero(self):
+        from poe2_assistant.tools import SIMULATED, with_simulation
+        self.assertTrue(SIMULATED.search("+5 to Maximum Darkness"))
+        self.assertFalse(SIMULATED.search("10% increased Attack Damage"))
+        fight = {"passives": ["removed X (1 point)"], "note": "n", "simulated": {"change_percent": {"lowest": -23.6, "highest": -7.0}, "orders": []}}
+        out = with_simulation({"allocated": True, "summary": "DPS +0.0 %", "stats": ["+5 to Maximum Darkness"]}, fight)
+        self.assertEqual(next(iter(out)), "summary")
+        self.assertIn("-23.6 to -7 %", out["summary"])
+        self.assertEqual(out["path_of_building_only"], "DPS +0.0 %")
+
     def test_mana_balance(self):
         from poe2_assistant.tools import mana_balance
         now = {"cost": 116, "regen": 59, "leech": 39, "pool": 720}

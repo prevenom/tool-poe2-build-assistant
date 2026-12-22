@@ -1,5 +1,6 @@
 """Conversation loop: user <-> local language model (Ollama) <-> tools (Path of Building)."""
 import json
+import re
 import urllib.error
 import urllib.request
 
@@ -11,7 +12,7 @@ SYSTEM = """You are a build assistant for Path of Exile 2. Always reply in {lang
 Rules:
 - Only state numbers (damage, life, EHP, resistances, attributes) that come from tool results. Do not calculate anything yourself and never make up values.
 - For questions about a pasted item, call compare_item. For questions about the build, call build_overview.
-- For questions about where to spend passive points, call suggest_passives. For a specific passive node (allocate or respec), call evaluate_passive.
+- For questions about where to spend passive points, call suggest_passives. For a specific passive node (allocate or respec), call evaluate_passive; if its summary has a simulated range, that range is the answer and PoB's 0 % means unknown.
 - Only support gem lines marked "UPPER BOUND" are upper bounds: then say the real gain is lower and why (quote the gem text). All other numbers, including items and jewels, are PoB's exact values; never call them upper bounds.
 - Jewel sockets in the passive tree are not support gem sockets. gem_options only rates support gems of skill gems. For a pasted jewel, compare_item tries it in the tree's jewel sockets; report the best socket by the notable it is near, and the points needed for the path. If the user only names a jewel's modifiers, call compare_item with jewel_mods. If a socket costs points, compare its gain with suggest_passives (gain per point of normal nodes).
 - Items are pasted into this chat (hover in game, Ctrl+C). Never tell the user to paste anything into Path of Building.
@@ -37,7 +38,7 @@ Rules:
 - For respec questions or a full review call passive_respec. Never call a node worthless if it is listed in not_calculated_by_pob.
 - How a mechanic, gem, passive, unique or base works, what combines or conflicts, which dagger base or unique suits a mechanic, what makes the class strong: ALWAYS call look_up_mechanic first, with every name from the question, and answer only from its result. Never guess what a named unique or gem is. Whether a skill is melee or a projectile is in its Tags. Say what Path of Building does not calculate. If an entry is "uncertain", has open_questions that matter, or says RECHECK, say so. If it finds nothing, say that the knowledge base has nothing on it instead of explaining from memory. It covers the Shadow only so far.
 - What the build lives on, what is wrong with it, contradictions, bottlenecks, useless mods or passives, what to change first: call analyse_build. Report EVERY entry of "contradictions" (one line each: what, why, fix; "contradictions_summary" has the count), then "bottlenecks", then "wasted"; an empty list means none was found, say that and add none of your own. Lines under "works_but_pob_ignores_it" are NOT useless. Its "own_estimate" is an estimate, not PoB's DPS. If it returns an error for another class, use build_overview, find_weak_spots and passive_respec instead.
-- Real damage with Ambush, Darkness, Shades or Eclipse, and the order of skills: call simulate_fight. ALWAYS give both numbers of "simulated_dps" as a range, say it is a simulation and not PoB's DPS, and name the open question with the largest percentage. To compare a pasted item in the fight, pass item_nr; to compare passives, pass remove_passives and add_passives with their exact names. Give "change_percent" as a range next to PoB's change; never compare two separate results of simulate_fight, because the best order of skills can differ between them. If "nearly_as_good" is there, say that the order is no clear winner. If "mana_leech_lost" is there, say it before the numbers. In a trade_filter result, always pass on "leech_warning".
+- Real damage with Ambush, Darkness, Shades or Eclipse, and the order of skills: call simulate_fight. ALWAYS give both numbers of "simulated_dps" as a range, say it is a simulation and not PoB's DPS, and quote the first sentence of "open_questions" as an open question, not as a fact. To compare a pasted item in the fight, pass item_nr; to compare passives, pass remove_passives and add_passives with their exact names. Give "change_percent" as a range next to PoB's change; never compare two separate results of simulate_fight, because the best order of skills can differ between them. If "nearly_as_good" is there, say that the order is no clear winner. If "mana_leech_lost" is there, say it before the numbers. In a trade_filter result, always pass on "leech_warning".
 - Numbers for those mechanics: estimate_mechanic. Always give its range and its main assumption, call it an own estimate, and never mix it with PoB's DPS.
 - To weigh stats (what to look for on items) call stat_value; to pick an item base call compare_bases.
 - For questions about gem levels call gem_level. Mention the character level a gem level needs.
@@ -115,6 +116,22 @@ def visible(text: str) -> str:
     return "" if text.lstrip().startswith("<think>") else text
 
 
+def leech_left_out(answer: str, only: list[dict], german: bool = False) -> list[str]:
+    """Warnings on leech only the worn item gives (from trade_filter) that the answer does not mention."""
+    out = []
+    for x in only:
+        word = "mana" if x["kind"] == "mana" else r"(?:life|leben\w*)"
+        if re.search(rf"{word}[\s-]*leech|leech[^.\n]*\b(?:as|als) {word}", answer, re.I) and (not x["in_rune"] or re.search(r"rune|socket|sockel", answer, re.I)):
+            continue
+        if german:
+            out.append(f"Das getragene Item ist deine einzige Quelle für {'Mana' if x['kind'] == 'mana' else 'Leben'}-Leech ({x['per_second']:g} pro Sekunde beim Treffen). "
+                       + ("Er steckt in einer Rune: Sockle sie im neuen Item neu." if x["in_rune"] else "Ohne diese Zeile auf dem neuen Item ist er weg."))
+        else:
+            out.append(f"The worn item is your only source of {x['kind']} leech ({x['per_second']:g} per second while hitting). "
+                       + ("It is in a rune: socket it again in the new item." if x["in_rune"] else "Without this line on the new item it is gone."))
+    return out
+
+
 class Assistant:
     def __init__(self, ollama_url: str, model: str, toolbox: Toolbox, notes: str = "", language: str = "English",
                  log=print, on_text=None):
@@ -124,6 +141,7 @@ class Assistant:
         self.model = model
         self.toolbox = toolbox
         self.log = log
+        self.german = language.lower().startswith(("german", "deutsch"))
         self.also_found = "Außerdem gefunden:" if language.lower().startswith(("german", "deutsch")) else "Also found:"
         system = SYSTEM.replace("{language}", language)
         if notes:
@@ -162,6 +180,7 @@ class Assistant:
         question, items = extract_items(text)
         self.toolbox.question = question
         self.toolbox.analysis = None
+        self.toolbox.only_leech = []
         parts = []
         for it in items:
             nr = self.toolbox.add_item(it)
@@ -186,6 +205,10 @@ class Assistant:
                 missing = analysis.missing_from(answer, self.toolbox.analysis) if self.toolbox.analysis else []
                 if missing:  # a list of contradictions must be complete, whatever the model leaves out
                     answer = answer.rstrip() + f"\n\n**{self.also_found}**\n" + "\n".join(f"- {x['what']}: {x['why']}. Fix: {x['fix']}." for x in missing)
+                    self.messages[-1]["content"] = answer
+                leech = leech_left_out(answer, self.toolbox.only_leech, self.german)
+                if leech:  # losing the only leech is easy to overlook, so the warning never depends on the model
+                    answer = answer.rstrip() + f"\n\n**{self.also_found}**\n" + "\n".join(f"- {x}" for x in leech)
                     self.messages[-1]["content"] = answer
                 return answer.strip()
             for c in calls:

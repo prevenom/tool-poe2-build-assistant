@@ -145,8 +145,9 @@ local function evaluate(node, override, points)
 	return r
 end
 
-local function isCandidate(node)
-	return not node.alloc and node.modKey ~= "" and not granted[node.id] and not node.ascendancyName
+-- Lists skip passives PoB reads nothing of; asked for by name, they count too (the simulated fight may rate them)
+local function isCandidate(node, unread)
+	return not node.alloc and (unread or node.modKey ~= "") and not granted[node.id] and not node.ascendancyName
 		and not node.isAttribute and node.path and node.pathDist and node.pathDist < 1000
 		and (node.type == "Normal" or node.type == "Notable" or node.type == "Keystone")
 end
@@ -223,7 +224,7 @@ elseif mode == "node" then
 		if (byId and id == byId) or (not byId and node.dn and node.dn:lower() == name) then
 			if node.alloc and not granted[node.id] then
 				allocated = allocated or node
-			elseif isCandidate(node) and (not closest or node.pathDist < closest.pathDist) then
+			elseif isCandidate(node, true) and (not closest or node.pathDist < closest.pathDist) then
 				closest = node
 			end
 		end

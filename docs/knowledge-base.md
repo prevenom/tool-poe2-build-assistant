@@ -46,7 +46,8 @@ Torture and mana, by the rules in the game's texts. It tries many simple orders 
   must not be compared: several orders are often about equally good, and a small change of gear swaps the best one. Every order that comes within 10 % of
   the best is listed with its own change. Runes stay on the worn item, so a pasted item without them can lose the build's only mana leech; the result says so.
 - **Comparing passives:** `remove_passives` and `add_passives` (exact names) do the same for the tree, for passives PoB shows with 0 %. What hangs on a
-  removed passive goes too; added ones bring their path.
+  removed passive goes too; added ones bring their path. `evaluate_passive` plays this fight by itself when a passive is
+  about Ambush, Darkness, Shades, Stealth, High Alert, Eclipse or Glory.
 - **High Alert:** the game puts nearby enemies on High Alert for 8 s when Stealth is broken. Bonuses against High Alert Enemies count in that time in the
   best run only, because nobody has measured yet whether bosses take it.
 - **Differences below about 5 %** say nothing: the timing of Eclipse and Stealth moves the result by that much.
@@ -60,6 +61,10 @@ Torture and mana, by the rules in the game's texts. It tries many simple orders 
 
 **Shadow Assault without Ambush is measured** (three recordings, one boss with 196 readable Hits and one rare monster): a Final Strike deals about as much as
 one dash with one dagger, and each further Shade adds 0 to 20 % of a dash, not 100 %. Copies of an Ambush are still open.
+
+**Two ordinary boss fights** (all skills, 1.55 and 1.78 million life): Eclipse with 5 to 7 Shades out dealt about 280,000 to 345,000 damage per second, at or
+above the best run of the simulation (about 266,000 during Eclipse); with 1 to 3 Shades about 50,000. So Shades matter most during Eclipse, and the
+careful run is probably too careful there. The clips do not show which Hit came from a Shade, so `measured.json` stays as it is.
 
 How to measure: record a boss fight with one skill only. Bosses show a running damage number above the right end of the life bar (yellow after a critical
 Hit): its steps are the single Hits, which is far more precise than the bar. Without the number, read how much of the bar each Final Strike takes:

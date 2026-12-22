@@ -20,18 +20,18 @@ SECONDS = 60
 CLOSE = 0.9  # orders within 10 % of the best one count as equally good
 STEP_LIMIT = 5000
 
-# What the texts leave open: (key, careful value, best value, text). A measurement in game replaces both (measured.json)
+# What the texts leave open: (key, careful value, best value, the best case as the end of "If ..."). A measurement in game replaces both (measured.json)
 MEASURED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "knowledge_data", "measured.json")
 ASSUMPTIONS = (
-    ("dash_copies", 0.0, 1.0, "damage of each further Shade's dash with Shadow Assault, compared with the first (gem text and data: full damage)"),
-    ("dash_daggers", 1, 2, "number of daggers that hit with the dash of Shadow Assault"),
-    ("shades_live", 0.5, 1.0, "share of their time your Shades survive the boss"),
-    ("reach", 0.5, 1.0, "share of your Shades close enough to the boss to copy an attack (the dash of Shadow Assault always reaches)"),
-    ("impales", 0.3, 1.0, "share of the knives that reach the boss"),
+    ("dash_copies", 0.0, 1.0, "every further Shade's dash with Shadow Assault deals {hi:.0%} of the first one's damage and not {lo:.0%}"),
+    ("dash_daggers", 1, 2, "the dash of Shadow Assault hits with {hi} daggers and not {lo}"),
+    ("shades_live", 0.5, 1.0, "your Shades survive the boss for {hi:.0%} of their time and not {lo:.0%}"),
+    ("reach", 0.5, 1.0, "{hi:.0%} of your Shades stand close enough to the boss to copy your attacks and not {lo:.0%}"),
+    ("impales", 0.3, 1.0, "{hi:.0%} of your knives reach the boss and not {lo:.0%}"),
     ("glory_when_full", False, True, "Darkness gained at the maximum still counts as Glory for Eclipse"),
     ("third_strike", False, True, "the third strike of Shadow Assault hits as well as its Shades"),
-    ("high_alert", False, True, "a boss is on High Alert for 8 s after your Stealth like other enemies, so bonuses against High Alert Enemies count"),
-    ("pause", 0.15, 0.0, "seconds lost at every change between skills"),
+    ("high_alert", False, True, "a boss goes on High Alert after your Stealth like other enemies, so your bonuses against High Alert Enemies count"),
+    ("pause", 0.15, 0.0, "you lose {hi:g} s at every change between skills and not {lo:g} s"),
 )
 
 
@@ -44,6 +44,12 @@ def _assumptions() -> list[tuple]:
     with open(MEASURED, encoding="utf-8") as fh:
         known = json.load(fh)
     return [(k, known[k]["low"], known[k]["high"], text) if k in known else (k, lo, hi, text) for k, lo, hi, text in ASSUMPTIONS]
+
+
+def open_question(text: str, lo, hi, percent: int) -> str:
+    """One open question as a sentence that cannot be read as a fact."""
+    change = f"{abs(percent)} % {'higher' if percent > 0 else 'lower'} than the careful number"
+    return f"Not known: if {text.format(lo=lo, hi=hi)}, your damage is {change}" + ("" if percent > 0 else " (only a side effect of the timing)") + "."
 
 
 def copies_from(readings: list[tuple[int, float]]) -> dict:
@@ -213,13 +219,13 @@ def report(data: dict, build: dict, text: dict) -> dict:
         "path_of_building": f"{r['plain']['skill']} alone: {r['plain']['dps']} DPS without Ambush, Darkness and Shades",
         "best_order_found": f"{o['filler']} all the time; enter Stealth at {100 * o['threshold']:.0f} % Darkness and Ambush with {o['ambush']}"
                             + (f"; {o['refill']} on the Engulfed boss to refill Darkness" if o["refill"] else "")
-                            + (f"; Eclipse as soon as Glory is full, with at least {o['eclipse_shades']} Shades" if f.eclipse else ""),
+                            + ("; Eclipse as soon as Glory is full" + (f" and at least {o['eclipse_shades']} Shades are out" if o["eclipse_shades"] else "") if f.eclipse else ""),
         **({"nearly_as_good": f"{r['close']} other combinations of skills come within {100 - 100 * CLOSE:.0f} % of the best (see other_orders): the order found "
                               "is no clear winner, and a small change of gear can swap it. Compare items or passives only with one call of simulate_fight"}
            if r["close"] else {}),
-        "damage_from_careful_and_best": r["from"], "in_60_seconds": r["per_minute"],
+        "dps_by_source_careful_and_best": r["from"], "in_60_seconds": r["per_minute"],
         "percent_change_without": r["without"],
-        "open_questions_percent": r["open_questions"], "other_orders": r["alternatives"],
+        "open_questions": r["open_questions"], "other_orders": r["alternatives"],
         "first_seconds": [f"{x['t']} s {x['what']}: {x['damage']} damage, {x['darkness']} Darkness, {x['shades']} Shades" for x in r["log"][:16]],
         "not_counted": [x.removeprefix("not counted: ") for x in f.notes] + ["Bleeding, Poison, Impale damage, Volatile Shades, '% increased damage with Shades'", "movement and dodging",
             "enemy armour holds back small Hits more than large ones: with weak weapons Ambushes are worth more, and Shade copies less, than shown"],
@@ -494,12 +500,14 @@ def fight(f: Fighter) -> dict:
         mid = max((simulate(f, o, careful, switches=s)["dps"] + simulate(f, o, best, switches=s)["dps"]) / 2 for o in orders(f))
         without[name] = round(100 * (mid / middle - 1))
     plain = max(f.attacks, key=lambda x: x.normal / x.time)
-    spread = {}
+    spread = []
     for key, lo, hi, text in _assumptions():
         if key == "high_alert" and not any(x.alert for x in f.attacks):
             continue  # nothing in the build depends on it
         other = simulate(f, order, {**careful, key: hi})["dps"]
-        spread[text] = round(100 * (other / low["dps"] - 1))
+        percent = round(100 * (other / low["dps"] - 1))
+        if percent:
+            spread.append((percent, open_question(text, lo, hi, percent)))
     ranking = {}
     for score, _, o in sorted(scored, reverse=True, key=lambda x: x[0]):
         ranking.setdefault((o["filler"], o["ambush"]), round(score ** 0.5))
@@ -509,7 +517,7 @@ def fight(f: Fighter) -> dict:
         "from": {k: [round(low["from"][k]), round(high["from"][k])] for k in low["from"]},
         "per_minute": {k: [round(low[k], 1), round(high[k], 1)] for k in ("ambushes_from_stealth", "eclipses", "attacks_during_eclipse", "eclipse_seconds",
                                                                          "dark_torture", "no_mana", "darkness_spent")},
-        "without": without, "close": sum(v >= CLOSE * max(ranking.values()) for v in ranking.values()) - 1, "open_questions": dict(sorted(spread.items(), key=lambda x: -abs(x[1]))),
+        "without": without, "close": sum(v >= CLOSE * max(ranking.values()) for v in ranking.values()) - 1, "open_questions": [text for _, text in sorted(spread, key=lambda x: (x[0] < 0, -abs(x[0])))],
         "alternatives": [{"between": k[0], "ambush": k[1], "dps_about": v} for k, v in list(ranking.items())[:4]], "notes": f.notes,
     }
 

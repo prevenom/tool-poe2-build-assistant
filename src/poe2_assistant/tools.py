@@ -171,7 +171,8 @@ TOOLS = [
             "name": "evaluate_passive",
             "description": "Calculates in Path of Building what one passive node does for this character. For an "
                            "unallocated node: the gain when allocating it including its path. For an allocated node: "
-                           "the loss when removing it (respec), including nodes that are only connected through it.",
+                           "the loss when removing it (respec), including nodes that are only connected through it. For Ambush, "
+                           "Darkness, Shades and High Alert it adds the simulated fight.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -968,6 +969,29 @@ def condition_text(c: dict) -> str:
     }.get(k, str(k))
 
 
+# Mechanics the simulated fight covers and PoB does not
+SIMULATED = re.compile(r"\b(ambush\w*|darkness|high alert|shades?|stealth|eclipse|glory)\b", re.I)
+
+
+def with_passive_hint(out: dict, texts: dict, query: str) -> dict:
+    """Looking a passive up says what it does, not what it is worth to this build: name the tool that does."""
+    name = query.strip().lower()
+    if not any((n.get("name") or "").strip().lower() == name for n in texts.get("nodes") or []):
+        return out
+    return {"next_step": f"'{query.strip()}' is a passive. This text does not say what taking or removing it changes for this build: "
+                                "call evaluate_passive with this name before you answer such a question.", **out}
+
+
+def with_simulation(out: dict, fight: dict) -> dict:
+    """The result for one passive PoB cannot rate, with the simulated fight in front: models quote the first number they see."""
+    c = fight["simulated"]["change_percent"]
+    what = "Removing it" if out["allocated"] else "Taking it"
+    return {"summary": f"{what} changes the damage in the simulated boss fight by {c['lowest']:+g} to {c['highest']:+g} % (own simulation, not PoB). "
+                       "Path of Building does not calculate this mechanic, so its 0 % means 'unknown', not 'no effect'.",
+            "changed": fight["passives"], "path_of_building_only": out["summary"],
+            **{k: v for k, v in out.items() if k != "summary"}, "simulated": fight["simulated"], "simulation_note": fight["note"]}
+
+
 def passive_change(old: tuple, new: tuple) -> dict:
     """What was changed in the tree and what PoB says about it. old and new: (combat.lua, analyse.lua)."""
     before, after = old[1], new[1]
@@ -980,7 +1004,8 @@ def passive_change(old: tuple, new: tuple) -> dict:
     mana = mana_balance(_mana_of(after["stats"]), _mana_of(before["stats"]))
     done = new[0].get("changedPassives") or []
     return {"passives": [f"{'removed' if x.get('removed') else 'added'} {x['name']} ({x['points']} point{'s' if x['points'] != 1 else ''}"
-                         + (f", with {', '.join(x['with'])}" if x.get("with") else "") + ")" for x in done],
+                         + (f", with {', '.join(x['with'])}" if x.get("with") else "") + ")"
+                         + (f": {'; '.join(x['lines'])}" if x.get("lines") else "") for x in done],
             "points": sum(x["points"] * (-1 if x.get("removed") else 1) for x in done),
             "path_of_building": f"{main}: DPS {pct(dps)}, EHP {pct(ehp)}",
             **({"mana_balance": mana} if mana else {})}
@@ -1275,6 +1300,7 @@ class Toolbox:
         self.character_dir = character_dir or os.path.dirname(os.path.abspath(build_xml))
         self.items: list[str] = []  # item texts as the user pasted them
         self._overview = None
+        self.only_leech: list = []  # from the last trade_filter: leech only the worn item gives, for the same check
         self.analysis: dict | None = None  # the last analyse_build, so the agent can check its answer against it
 
     @property
@@ -1490,7 +1516,8 @@ class Toolbox:
                     r = combat.report(parts[0].result(), parts[1].result(), knowledge.game_text(self.pob_path))
                 return json.dumps(r, ensure_ascii=False)
             if name == "look_up_mechanic":
-                r = knowledge.lookup(knowledge.load(), knowledge.game_text(self.pob_path), str(args.get("query") or ""))
+                texts, query = knowledge.game_text(self.pob_path), str(args.get("query") or "")
+                r = with_passive_hint(knowledge.lookup(knowledge.load(), texts, query), texts, query)
                 return json.dumps(r, ensure_ascii=False)
             if name == "estimate_mechanic":
                 r = estimates.estimate(knowledge.game_text(self.pob_path), str(args.get("kind") or ""), args)
@@ -1549,7 +1576,13 @@ class Toolbox:
                 return json.dumps(condense_passives(r), ensure_ascii=False)
             if name == "evaluate_passive":
                 r = pob.passive_node(self.pob_path, self.build_xml, str(args.get("name") or ""), config=self.config)
-                return json.dumps(condense_passive_node(r), ensure_ascii=False)
+                out = condense_passive_node(r)
+                if "error" not in out and SIMULATED.search(" ".join([*out["stats"], *(out.get("path_through") or [])])):
+                    # PoB shows 0 % for these: play the fight right away instead of hoping the model asks for it
+                    fight = self.compare_fight_passives({"remove_passives" if out["allocated"] else "add_passives": [f"#{r['node']['id']}"]})
+                    if "error" not in fight and "error" not in fight["simulated"]:
+                        out = with_simulation(out, fight)
+                return json.dumps(out, ensure_ascii=False)
             if name == "passive_respec":
                 r = pob.passive_respec(self.pob_path, self.build_xml, int(args.get("max_points") or 7),
                                        enemy="boss" if args.get("enemy") == "boss" else "map",
@@ -1560,7 +1593,9 @@ class Toolbox:
                 r = pob.stat_value(self.pob_path, self.build_xml, [str(x) for x in args.get("lines") or []], config=self.config)
                 return json.dumps(r, ensure_ascii=False)
             if name == "trade_filter":
-                return json.dumps(self.trade_filter(str(args.get("slot") or "")), ensure_ascii=False)
+                out = self.trade_filter(str(args.get("slot") or ""))
+                self.only_leech = out.get("only_source_of_leech") or []
+                return json.dumps(out, ensure_ascii=False)
             if name == "slot_minimums":
                 r = pob.slot_needs(self.pob_path, self.build_xml, str(args.get("slot") or ""), config=self.config)
                 return json.dumps(condense_slot_needs(r, is_endgame(self.overview())), ensure_ascii=False)
