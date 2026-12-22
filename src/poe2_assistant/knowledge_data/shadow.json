@@ -398,7 +398,7 @@
    "pob_note": "PoB has no Shades. '+1 to Shade Limit' and 'increased damage with Shades' add 0.",
    "status": "documented",
    "open_questions": [
-    "The dash of Shadow Assault: text and data promise full damage from every Shade and from both daggers. Measured in game (two recordings, a boss and a rare monster, no Ambush), a Final Strike dealt about as much as one dash with one dagger; further Shades added 0 to 20 % of a dash each, although they were seen dashing. Why is not known. Copies of an Ambush are not measured yet"
+    "The dash of Shadow Assault: text and data promise full damage from every Shade and from both daggers. Measured in game (three recordings, a boss and a rare monster, no Ambush), a Final Strike dealt about as much as one dash with one dagger; further Shades added 0 to 20 % of a dash each, although they were seen dashing. Why is not known. Copies of an Ambush are not measured yet"
    ],
    "sources": [
     "game data (via Path of Building): constants",

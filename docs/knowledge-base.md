@@ -50,7 +50,7 @@ Torture and mana, by the rules in the game's texts. It tries many simple orders 
 
 ### Measuring in game
 
-**Shadow Assault without Ambush is measured** (two recordings, one boss with 91 readable Hits and one rare monster): a Final Strike deals about as much as
+**Shadow Assault without Ambush is measured** (three recordings, one boss with 196 readable Hits and one rare monster): a Final Strike deals about as much as
 one dash with one dagger, and each further Shade adds 0 to 20 % of a dash, not 100 %. Copies of an Ambush are still open.
 
 How to measure: record a boss fight with one skill only. Bosses show a running damage number above the right end of the life bar (yellow after a critical
