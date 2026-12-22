@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from poe2_assistant import combat  # noqa: E402
 from poe2_assistant.combat import Attack, Fighter, Vanish  # noqa: E402
 
-BEST = {"dash_copies": 1.0, "shades_live": 1.0, "reach": 1.0, "impales": 1.0, "glory_when_full": True, "third_strike": False, "pause": 0.0}
+BEST = {"dash_copies": 1.0, "dash_daggers": 2, "shades_live": 1.0, "reach": 1.0, "impales": 1.0, "glory_when_full": True, "third_strike": False, "pause": 0.0}
 
 
 def fighter(attacks, vanish=(), eclipse=None, **kw):
@@ -59,6 +59,11 @@ class Rules(unittest.TestCase):
         # strike with both weapons, strike, dash; the dashes grow with the Shades up to the limit of 3
         self.assertEqual([x["damage"] for x in play(f, order("Assault"), 6)[1]], [20, 10, 100, 20, 10, 200, 20, 10, 300, 20, 10, 300])
         self.assertEqual([x["damage"] for x in play(f, order("Assault"), 4.5, dash_copies=0.0)[1]][2::3], [100, 100, 100])
+
+    def test_dash_with_one_or_both_daggers(self):
+        a = Attack("Assault", 10, 10, 0.5, 0.5, dash=True, dash_damage=100, dash_ambush=100, dash_time=0.5, dual_dash=True)
+        for daggers in (1, 2):
+            self.assertEqual(play(fighter([a]), order("Assault"), 1.5, dash_daggers=daggers)[1][2]["damage"], 100 * daggers)
 
     def test_eclipse(self):
         f = fighter([STAB], eclipse={"time": 1, "cost": 0, "glory": 30, "delay": 3, "drain": 10}, darkness_regen=30)

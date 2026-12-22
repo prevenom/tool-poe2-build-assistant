@@ -372,7 +372,7 @@
     "klone"
    ],
    "effect": "Clones that stand still, draw attacks, and copy your Ambushing melee attack if an enemy is in reach. Default limit 3, duration 6 s.",
-   "formula": "Each Shade in reach adds 50 % of your Ambushing melee attack (game text on echoing Skills: the copy deals 50 % less damage, otherwise identical, so it includes the Darkness bonus). 3 Shades: 2.5 times the attack, 5 Shades: 3.5 times. Exception: the dash of Shadow Assault's Final Strike is repeated by all your Shades, with or without Ambush, and its gem data switches the 50 % penalty off.",
+   "formula": "Each Shade in reach adds 50 % of your Ambushing melee attack (game text on echoing Skills: the copy deals 50 % less damage, otherwise identical, so it includes the Darkness bonus). 3 Shades: 2.5 times the attack, 5 Shades: 3.5 times. Exception: the dash of Shadow Assault's Final Strike is repeated by all your Shades, with or without Ambush, and its gem data switches the 50 % penalty off. Measured, that adds little: see the open questions.",
    "conditions": [
     "Only Ambushing MELEE attacks are copied: Viper Strike, Blade of Night, Shadow Assault, Shadow Extraction, Viper's Bite, Dagger Stab. NOT copied, because they are projectile skills: Whirling Blades, Ethereal Knives, Cobra Lash, Pestilent Volley. Blade Vortex is not melee either",
     "Only Shades in reach of a target",
@@ -398,7 +398,7 @@
    "pob_note": "PoB has no Shades. '+1 to Shade Limit' and 'increased damage with Shades' add 0.",
    "status": "documented",
    "open_questions": [
-    "Whether every Shade's dash of Shadow Assault really deals full damage to the same target: text and data say so, not measured yet"
+    "The dash of Shadow Assault: text and data promise full damage from every Shade and from both daggers. Measured in game (two recordings, a boss and a rare monster, no Ambush), a Final Strike dealt about as much as one dash with one dagger; further Shades added 0 to 20 % of a dash each, although they were seen dashing. Why is not known. Copies of an Ambush are not measured yet"
    ],
    "sources": [
     "game data (via Path of Building): constants",

@@ -1,1 +1,5 @@
-{}
+{
+ "dash_copies": {"low": 0.0, "high": 0.2},
+ "dash_daggers": {"low": 1, "high": 1},
+ "third_strike": {"low": false, "high": false}
+}

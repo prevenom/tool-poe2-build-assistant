@@ -22,7 +22,8 @@ STEP_LIMIT = 5000
 # What the texts leave open: (key, careful value, best value, text). A measurement in game replaces both (measured.json)
 MEASURED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "knowledge_data", "measured.json")
 ASSUMPTIONS = (
-    ("dash_copies", 0.0, 1.0, "damage of each further Shade's dash with Shadow Assault, compared with the first (gem text and data: full damage; not measured)"),
+    ("dash_copies", 0.0, 1.0, "damage of each further Shade's dash with Shadow Assault, compared with the first (gem text and data: full damage)"),
+    ("dash_daggers", 1, 2, "number of daggers that hit with the dash of Shadow Assault"),
     ("shades_live", 0.5, 1.0, "share of their time your Shades survive the boss"),
     ("reach", 0.5, 1.0, "share of your Shades close enough to the boss to copy an attack (the dash of Shadow Assault always reaches)"),
     ("impales", 0.3, 1.0, "share of the knives that reach the boss"),
@@ -76,9 +77,10 @@ class Attack:
     melee: bool = True
     leech: float = 0         # mana per second while attacking with it
     dash: bool = False       # its Final Strike is a dash all Shades repeat at full damage (Shadow Assault)
-    dash_damage: float = 0
+    dash_damage: float = 0   # with one dagger
     dash_ambush: float = 0
     dash_time: float = 0
+    dual_dash: bool = False  # the text says both daggers hit
     finals: int = 1
     impales: float = 0       # Impales of one use on an Engulfed target: 1 Darkness each
     engulfs: float = 0       # seconds of Engulfed in Darkness
@@ -156,9 +158,9 @@ def fighter(data: dict, build: dict, text: dict) -> Fighter:
         if not fact.get("attack") or fact.get("trap") or s["name"] == "Blade Vortex" or first["normal"].get("cooldown") or not first["normal"]["speed"]:
             continue
 
-        def damage(part: dict, how: str) -> float:
+        def damage(part: dict, how: str, dash: bool = False) -> float:
             both = dual and "display_skill_hits_with_both_weapons_when_dual_wielding" in part["stats"]
-            return part[how]["perUse"] * (2 if both else 1)
+            return part[how]["perUse"] * (2 if both and not dash else 1)
         ambushing = next((p for p in own if p["label"] == "Ambushing"), first)
         if s["name"] == "Dagger Stab" and dual:  # "When Ambushing, both weapons Hit separately with 30 % less damage"
             amb = first["ambush"]["perUse"] * 2 * 0.7
@@ -173,8 +175,9 @@ def fighter(data: dict, build: dict, text: dict) -> Fighter:
             a.engulfs = next((p["normal"].get("duration") for p in s["parts"] if p["label"] == "Grasp of Darkness"), None) or 6
         dash = next((p for p in s["parts"] if "skill_duplicants_ignore_inherent_damage_penalty" in p["stats"]), None)
         if dash:
-            a.dash, a.dash_damage, a.dash_ambush, a.dash_time = True, damage(dash, "normal"), damage(dash, "ambush"), 1 / dash["normal"]["speed"]
+            a.dash, a.dash_damage, a.dash_ambush, a.dash_time = True, damage(dash, "normal", True), damage(dash, "ambush", True), 1 / dash["normal"]["speed"]
             a.finals = 2 if any(x.startswith("Crescendo") for x in s["supports"]) else 1
+            a.dual_dash = dual and "display_skill_hits_with_both_weapons_when_dual_wielding" in dash["stats"]
         attacks.append(a)
     best_level = analysis._sum(f.lines, r"^\+(\d+) to Maximum Darkness")
     notes = [f"not counted: {x}" for x in data.get("ambushLinesNotCounted") or []]
@@ -286,7 +289,7 @@ def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: li
             final = ambushing or combo % (2 + x.finals) >= 2
             if final:
                 add_shade(f.shade_time)
-                each = (x.dash_ambush if ambushing else x.dash_damage) * more
+                each = (x.dash_ambush if ambushing else x.dash_damage) * (a["dash_daggers"] if x.dual_dash else 1) * more
                 own, copies = each, each * max(len(shades) - 1, 0) * a["dash_copies"]
                 if a["third_strike"] and not ambushing and combo % (2 + x.finals) == 2:
                     own += x.normal * 2

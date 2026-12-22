@@ -45,16 +45,20 @@ Torture and mana, by the rules in the game's texts. It tries many simple orders 
 - **Not covered:** Blade Vortex, Poison, Bleeding, Impale damage, Traps, skills that wait for an enemy Hit, movement, and that enemy
   armour holds back small Hits more than large ones. It is not PoB's DPS and no promise.
 - **Sources of the two most important numbers:** a Shade's copy deals 50 % less damage (keyword text on echoing Skills); the dash of Shadow Assault is
-  repeated by all Shades without that penalty (gem text and the stat `skill_duplicants_ignore_inherent_damage_penalty`).
+  repeated by all Shades without that penalty (gem text and the stat `skill_duplicants_ignore_inherent_damage_penalty`). Measured, the dash does far less:
+  see below.
 
 ### Measuring in game
 
-The largest open question is whether every further Shade's dash of Shadow Assault adds full damage. To measure it, start without Shades, attack a boss with
-Shadow Assault only, record it, and read how much of the life bar each Final Strike takes. Then:
+**Shadow Assault without Ambush is measured** (two recordings, one boss with 91 readable Hits and one rare monster): a Final Strike deals about as much as
+one dash with one dagger, and each further Shade adds 0 to 20 % of a dash, not 100 %. Copies of an Ambush are still open.
+
+How to measure: record a boss fight with one skill only. Bosses show a running damage number above the right end of the life bar (yellow after a critical
+Hit): its steps are the single Hits, which is far more precise than the bar. Without the number, read how much of the bar each Final Strike takes:
 
 `python -m poe2_assistant.combat 1:2.1 2:4.0 3:6.3` (Shades that dashed : % of the bar lost; run it with `src` on the Python path)
 
-It fits the share with its error. A confirmed value goes into `knowledge_data/measured.json`, for example `{"dash_copies": {"low": 0.9, "high": 1.1}}`,
+It fits the share with its error. A confirmed value goes into `knowledge_data/measured.json`, as with `dash_copies` there,
 and replaces the assumption everywhere.
 
 ## Rules for entries
