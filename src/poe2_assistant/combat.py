@@ -32,9 +32,9 @@ ASSUMPTIONS = (
     ("glory_when_full", False, True, "Darkness gained at the maximum still counts as Glory for Eclipse"),
     ("third_strike", False, True, "the third strike of Shadow Assault hits as well as its Shades"),
     ("high_alert", False, True, "a boss goes on High Alert after your Stealth like other enemies, so your bonuses against High Alert Enemies count"),
-    # Three recorded boss fights: the bar filled 2.2, 2.8 and 5 times as fast as PoB's numbers for a level 82 map boss
+    # Four recorded boss fights: the bar filled 2.2, 2.2 to 2.5, 2.8 and 5 times as fast as PoB's numbers for a level 82 map boss
     ("stun_speed", 2.2, 5, "a boss's Stun bar fills {hi} times as fast as Path of Building says and not {lo} times"),
-    # One Heavy Stun ended after 3 s; another was still at 78 % after 3.2 s, which makes about 6 s
+    # One Heavy Stun ended after 3 s; two bosses died in theirs after 3.2 s and 4.3 s, with a bar that would have lasted about 6 s
     ("stun_time", 3, 6, "a Heavy Stun holds the boss for {hi} s and not {lo} s"),
     ("bursts", False, True, "every Hit of an Engulfing attack explodes on a Heavy Stunned boss, those of the second dagger and of your Shades included, and not only one per attack"),
     ("burst_darkness", False, True, "these explosions gain the Darkness bonus of the attack"),
@@ -241,7 +241,7 @@ def report(data: dict, build: dict, text: dict) -> dict:
                             + (f"; only {o['stunned']} while the boss is Heavy Stunned" if o["stunned"] else ""),
         **({"while_heavy_stunned": {"dps_careful_and_best": r["stunned_dps"], "first_stun_after_seconds": r["first_stun"],
                                     "heavy_stuns_in_60_seconds": r["per_minute"]["heavy_stuns"],
-                                    "meaning": "map boss; from three recorded fights and the game's texts, not from Path of Building"}}
+                                    "meaning": "map boss; from four recorded fights and the game's texts, not from Path of Building"}}
            if r["first_stun"] else {}),
         **({"nearly_as_good": f"{r['close']} other combinations of skills come within {100 - 100 * CLOSE:.0f} % of the best (see other_orders): the order found "
                               "is no clear winner, and a small change of gear can swap it. Compare items or passives only with one call of simulate_fight"}

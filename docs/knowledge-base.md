@@ -53,7 +53,8 @@ Torture, Heavy Stun and mana, by the rules in the game's texts. It tries many si
 - **Heavy Stun:** damage fills the boss's Stun bar; at 100 % it is Heavy Stunned. An Engulfed target explodes then (game text), and the simulation lets
   every further attack that Engulfs explode again as long as the Stun lasts, each time with a Remnant. After a Heavy Stun the next one needs six
   times the damage for 16.5 s (game constants, and it fits the second recording). `while_heavy_stunned` gives the damage in that time.
-  Speed of the bar, length of the Stun and number of explosions are ranges from the recordings below, always for a map boss.
+  Every Hit explodes, those of the second dagger and of Shades included (counted, see below). Speed of the bar and length of the Stun are ranges from
+  the recordings below, always for a map boss.
 - **Differences below about 5 %** say nothing: the timing of Eclipse and Stealth moves the result by that much.
 - **Not covered:** Blade Vortex, Poison, Bleeding, Impale damage, Traps, skills that wait for an enemy Hit, movement, and that enemy
   armour holds back small Hits more than large ones. It is not PoB's DPS and no promise.
@@ -64,31 +65,33 @@ Torture, Heavy Stun and mana, by the rules in the game's texts. It tries many si
 ### Measuring in game
 
 **Shadow Assault without Ambush is measured** (three recordings, one boss with 196 readable Hits and one rare monster): a Final Strike deals about as much as
-one dash with one dagger, and each further Shade adds 0 to 20 % of a dash, not 100 %. Copies of an Ambush are still open.
+one dash with one dagger, and each further Shade adds 0 to 20 % of a dash, not 100 %. How much damage the copy of an Ambush deals is still open.
 
-**Three ordinary boss fights** (all skills; 1.55, 1.78 and 3.18 million life), damage per second during Eclipse:
+**Four ordinary boss fights** (all skills; 1.55, 1.78, 3.18 and 2.50 million life), damage per second during Eclipse:
 
-| Phase | Fight 1 | Fight 2 | Fight 3 |
-|---|---|---|---|
-| 1 to 4 Shades, boss not stunned | - | 52,000 | - |
-| about 5 to 7 Shades, boss not stunned | 272,000 | - | 166,000 |
-| boss Heavy Stunned, hardly any Darkness Remnants | - | 222,000 | - |
-| boss Heavy Stunned, many Darkness Remnants | 347,000 | - | 570,000 |
+| Phase | Fight 1 | Fight 2 | Fight 3 | Fight 4 |
+|---|---|---|---|---|
+| 1 to 4 Shades, boss not stunned | - | 52,000 | - | - |
+| about 5 to 7 Shades, boss not stunned | 272,000 | - | 166,000 | 164,000 (2 to 7 Shades) |
+| boss Heavy Stunned, hardly any Darkness Remnants | - | 222,000 | - | - |
+| boss Heavy Stunned, many Darkness Remnants | 347,000 | - | 570,000 | 362,000 |
 
-An Engulfed target explodes when it is Immobilised (game text), so Blade of Night on a Heavy Stunned boss probably sets off explosion after explosion. That
-fits the Remnants and the slashes in the clips, but no Hit can be assigned to a skill, so it is a reading and not a measurement.
+An Engulfed target explodes when it is Immobilised (game text), and Blade of Night on a Heavy Stunned boss sets off explosion after explosion.
+Fight 4 proves it: with Dark Fortune every Remnant grants 5 Shadowcloak, and that counter stood still at 90 until the Stun and then rose to 755 in 4.3 s, which
+is 133 Remnants. Once the fight had settled, one Blade of Night with 5 Shades left 10 to 12: 2 daggers x (you + 5 Shades) = 12. So every Hit explodes, and
+all Shades repeat the attack. The damage of a single copy or explosion cannot be told apart in the clips.
 
 What the same clips say about the Stun bar:
 
-| | Fight 1 | Fight 2 | Fight 3 |
-|---|---|---|---|
-| damage until the bar was full | 830,000 | 457,000 | 1,050,000 |
-| speed against PoB's number for a level 82 map boss | 2.8 times | 5.0 times | 2.2 times |
-| length of the Heavy Stun | over 1.5 s (boss died) | 3 s | over 3.2 s (bar still at 78 %, boss died) |
+| | Fight 1 | Fight 2 | Fight 3 | Fight 4 |
+|---|---|---|---|---|
+| damage until the bar was full | 830,000 | 457,000 | 1,050,000 | 922,000 to 1,046,000 |
+| speed against PoB's number for a level 82 map boss | 2.8 times | 5.0 times | 2.2 times | 2.2 to 2.5 times |
+| length of the Heavy Stun | over 1.5 s (boss died) | 3 s | over 3.2 s (bar still at 78 %, boss died) | over 4.3 s (bar about half full, boss died) |
 
-The levels of the three bosses are unknown, so part of the difference in speed can be their lower Stun threshold. For this build the simulation gives up to
-411,000 damage per second on the stunned boss in the best run (recorded: 222,000 to 570,000), but only 20,000 in the careful one, where the Stun comes late and
-outside Eclipse. It also says: Blade of Night is the better attack during a Heavy Stun, and holding Eclipse back until the bar is half full does not pay.
+The levels of the four bosses are unknown, so part of the difference in speed can be their lower Stun threshold. For this build the simulation gives up to
+411,000 damage per second on the stunned boss in the best run (recorded: 222,000 to 570,000), and 115,000 in the careful one, where the Stun comes later
+and only half of the Shades are close enough to copy. It also says: Blade of Night is the better attack during a Heavy Stun, and holding Eclipse back until the bar is half full does not pay.
 
 How to measure: record a boss fight with one skill only. Bosses show a running damage number above the right end of the life bar (yellow after a critical
 Hit): its steps are the single Hits, which is far more precise than the bar. Without the number, read how much of the bar each Final Strike takes:
