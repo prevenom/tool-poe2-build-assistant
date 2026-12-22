@@ -493,11 +493,12 @@ def _top(m: dict) -> bool:
 
 
 def price_mods(a: dict) -> dict:
-    """The modifiers that probably make the price of an item. Exiled Exchange 2 ticks explicit modifiers only at tier 1-2,
-    and none at all when the item text has no tiers (Ctrl+C), so the player has to tick the rest."""
+    """The modifiers that probably make the price of an item, and the tiers of all. Exiled Exchange 2 itself
+    ticks only life and resistances of a rare item; web/ee2-embed.js ticks tier 1-2 as well, the player has to tick the rest."""
     if not a or "error" in a:
-        return {"modifiers": []}
-    return {"modifiers": [{"text": " / ".join(m["lines"]), "tier": m.get("tier"), "tiers": m.get("tiers")}
+        return {"modifiers": [], "tiers": []}
+    return {"tiers": [{"lines": m["lines"], "tier": m.get("tier")} for m in a.get("modifiers") or []],
+            "modifiers": [{"text": " / ".join(m["lines"]), "tier": m.get("tier"), "tiers": m.get("tiers")}
                           for m in a.get("modifiers") or [] if _top(m) or SOUGHT.search(" ".join(m["lines"]))]}
 
 

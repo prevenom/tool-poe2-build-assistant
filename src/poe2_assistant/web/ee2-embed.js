@@ -30,19 +30,34 @@
     }).join("\n--------\n");
   }
 
+  // The program's usual view ticks life and resistances, but no other modifier of a rare item, whatever its tier. Tier 1 and 2
+  // are ticked here with a mouse click (detail 1): row.click() counts as the Enter key there and starts a search. The
+  // program does not search a rare item before the player presses Search.
+  const kind = (l) => l.toLowerCase().replace(/ \((fractured|crafted|desecrated)\)$/, "").replace(/[+-]?\d+(\.\d+)?/g, "#")
+    .replace(/\b(total|to)\b/g, " ").replace(/\s+/g, " ").trim();
+  function tick(mods) {
+    const good = new Set(mods.filter((m) => m.tier && m.tier <= 2).flatMap((m) => m.lines.map(kind)));
+    for (const box of document.querySelectorAll("#price-window button > i.fa-square")) {
+      const row = box.parentElement;
+      if (good.has(kind(row.querySelector(".search-text-full")?.textContent || ""))) row.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    }
+  }
+
   // The tool hands over an item text; it goes into the page's own "Price check (Ctrl + V)" field
-  let waiting = null;
+  let waiting = null, waitingMods = [];
   const field = () => document.querySelector("#overlay-window textarea");
   function check() {
     const f = field();
     if (!f || waiting == null) return;
+    const mods = /^Rarity: (Magic|Rare)\s*$/m.test(waiting) ? waitingMods : [];
     f.value = detailed(waiting); waiting = null;
     f.dispatchEvent(new Event("input", { bubbles: true }));
+    setTimeout(tick, 300, mods);                               // once the list of the new item is there
   }
   window.addEventListener("message", (e) => {
     const from = new URL(e.origin);
     if (e.source !== window.parent || !["127.0.0.1", "localhost"].includes(from.hostname)) return;
-    if (typeof e.data?.ee2Item === "string") { waiting = e.data.ee2Item; check(); }
+    if (typeof e.data?.ee2Item === "string") { waiting = e.data.ee2Item; waitingMods = e.data.ee2Mods || []; check(); }
   });
   const timer = setInterval(() => {
     if (!field()) return;

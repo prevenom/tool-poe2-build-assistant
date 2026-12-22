@@ -322,6 +322,7 @@ async function priceCheck() {
   if (!text) { $("itemText").focus(); return; }
   const head = (sub) => `<h2>${t("Price")}<span class="sub">${esc(sub)}</span></h2>`;
   el.hidden = false; go.disabled = true;
+  const mods = S.char ? call(api("pricemods"), { text }).catch(() => null) : null;   // the check works without it, too
   try {
     let i = await call("/api/ee2");
     if (!i.running) {
@@ -341,13 +342,14 @@ async function priceCheck() {
         f.src = i.url + "/";
       });
     }
-    priceHints(el.querySelector(".price-hints"), text);
-    f.contentWindow.postMessage({ ee2Item: text }, i.url);
+    priceHints(el.querySelector(".price-hints"), mods);
+    const late = new Promise((ok) => setTimeout(ok, 15000));
+    f.contentWindow.postMessage({ ee2Item: text, ee2Mods: (await Promise.race([mods, late]))?.tiers || [] }, i.url);
   } catch (e) { el.innerHTML = head("Exiled Exchange 2") + `<div class="err">${esc(e.message)}</div>`; }
   go.disabled = false;
 }
 // Above the price window: a warning if it searches another league, and the modifiers that make the price
-async function priceHints(el, text) {
+async function priceHints(el, found) {
   const mine = el.dataset.run = String(Date.now());
   el.innerHTML = "";
   if (!S.char) return;
@@ -357,8 +359,8 @@ async function priceHints(el, text) {
       `${esc(t("Change it on the program's own page: gear wheel, Price check, League, Save. Then close that page and check the price again."))}` +
       `<br><a class="btn small" style="margin-top:8px" href="${esc(r.settings_url)}" target="_blank" rel="noopener noreferrer">${t("Change the league")}</a>`);
   });
-  const mods = call(api("pricemods"), { text }).then((r) => {
-    if (r.modifiers.length) put("note", `${t("Probably decide the price, tick them below if they are not:")} ` +
+  const mods = Promise.resolve(found).then((r) => {
+    if (r?.modifiers.length) put("note", `${t("Probably decide the price, tick them below if they are not:")} ` +
       r.modifiers.map((m) => `<b>${esc(m.text)}</b>${m.tier ? ` (T${m.tier}/${m.tiers})` : ""}`).join(", "));
   });
   await Promise.allSettled([league, mods]);   // hints only: the price check works without them

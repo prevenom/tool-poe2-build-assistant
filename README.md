@@ -131,7 +131,7 @@ folder that contains `runtime\` and `src\`, and start with `PYTHONPATH=src pytho
 
 - **Items → Price check** hands the pasted item to it and shows its price window next to the comparison, in the look of this tool; it starts the program if needed (local port 8770). Its page passes through a small relay on this PC (port 8771) that only adds a style sheet and the hand-over. While it runs, its hotkeys and overlay work in the game too.
 - League and other settings are its own: Shift + Space in the game. If it searches another league than the one your character plays in (known since the last Reload from the game), the tool warns and links to the page where you change it.
-- Above the price window the tool names the modifiers that probably decide the price. Exiled Exchange 2 ticks explicit modifiers by itself only at tier 1 or 2, and it sees tiers only in the detailed item text (Ctrl + Alt + C).
+- Above the price window the tool names the modifiers that probably decide the price. Exiled Exchange 2 itself ticks only life and resistances of a rare item; the tool also ticks modifiers of tier 1 and 2 (tiers from Path of Building). Tick or untick what you like, then press Search.
 - It serves a list of the trade site's stats. With it, the trade filter marks stats that exist twice as **(Local)** where the item has the local version (for example `+# to Armour (Local)` on boots). The list is kept after the first start.
 - It updates with the other updates, while it is not running; `[updates] exiled_exchange = false` turns that off.
 

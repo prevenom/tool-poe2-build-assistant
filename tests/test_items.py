@@ -84,7 +84,8 @@ class ExtractItems(unittest.TestCase):
         out = price_mods({"modifiers": [mod("+50 to Spirit", 4), mod("+95 to maximum Life", 8), mod("+45% to Fire Resistance", 1),
                                         mod("+30% to Cold Resistance", 3, 3)]})
         self.assertEqual([m["text"] for m in out["modifiers"]], ["+50 to Spirit", "+45% to Fire Resistance", "+30% to Cold Resistance"])
-        self.assertEqual(price_mods({"error": "x"}), {"modifiers": []})
+        self.assertEqual([m["tier"] for m in out["tiers"]], [4, 8, 1, 3])
+        self.assertEqual(price_mods({"error": "x"}), {"modifiers": [], "tiers": []})
 
     def test_condense_respec_marks_unmodeled_nodes(self):
         from poe2_assistant.tools import condense_respec
