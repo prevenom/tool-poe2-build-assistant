@@ -482,6 +482,104 @@ function M.equipped(slotName)
 	return item
 end
 
+-- Mana of the main damage skill: cost, regeneration and leech per second while attacking, and the pool
+function M.manaOf(o)
+	return { cost = round(o.ManaPerSecondCost or 0), regen = round(o.ManaRegenRecovery or 0), leech = round(o.ManaLeechGainRate or 0),
+		pool = round(o.Mana or 0) }
+end
+
+-- Missing attributes after a trial change: can "+5" attribute passives switched to another attribute close the gap?
+-- opts: the options of the trial calculation, o: its result. Every step is calculated by PoB, so increased attributes
+-- and what the lost attribute gave count. Nil if nothing is missing.
+local ATTRIBUTES = { Str = "Strength", Dex = "Dexterity", Int = "Intelligence" }
+function M.attributeSwap(calc, opts, o)
+	local function missing(x, a) return math.max(0, (x["Req" .. a] or 0) - (x[a] or 0)) end
+	local function total(x) return missing(x, "Str") + missing(x, "Dex") + missing(x, "Int") end
+	if total(o) <= 0 then return nil end
+	local byAttribute = { Str = {}, Dex = {}, Int = {} }
+	for _, node in pairs(build.spec.allocNodes) do
+		for a, name in pairs(ATTRIBUTES) do
+			if node.isAttribute and node.dn == name then table.insert(byAttribute[a], node) end
+		end
+	end
+	for _, list in pairs(byAttribute) do table.sort(list, function(x, y) return x.id > y.id end) end
+	local removed, added, moves, points, now, blocked = {}, {}, {}, 0, o, {}
+	while total(now) > 0 and points < 20 do
+		local to, from
+		for _, a in ipairs({ "Str", "Dex", "Int" }) do
+			if missing(now, a) > 0 and (not to or missing(now, a) > missing(now, to)) then to = a end
+		end
+		for _, a in ipairs({ "Str", "Dex", "Int" }) do
+			local spare = (now[a] or 0) - (now["Req" .. a] or 0)
+			if a ~= to and #byAttribute[a] > 0 and not blocked[a] and spare > 0
+				and (not from or spare > (now[from] or 0) - (now["Req" .. from] or 0)) then from = a end
+		end
+		if not from then break end
+		local node, option = table.remove(byAttribute[from]), nil
+		for _, x in ipairs(build.spec.tree.nodes[node.id].options or {}) do
+			if x.dn == ATTRIBUTES[to] and not x.unlockedBy then option = x end
+		end
+		if not option then blocked[from] = true else
+			option.allocMode = node.allocMode
+			removed[node], added[option] = true, true
+			local try = { removeNodes = removed, addNodes = added }
+			for k, v in pairs(opts) do try[k] = v end
+			local ok, x = pcall(calc, try)
+			if not ok or missing(x, from) > 0 or missing(x, to) >= missing(now, to) then
+				removed[node], added[option] = nil, nil
+				blocked[from] = true
+			else
+				now, points = x, points + 1
+				local key = from .. ">" .. to
+				moves[key] = (moves[key] or 0) + 1
+			end
+		end
+	end
+	local list = {}
+	for key, n in pairs(moves) do list[#list + 1] = { from = key:sub(1, 3), to = key:sub(5), points = n } end
+	table.sort(list, function(a, b) return a.from .. a.to < b.from .. b.to end)
+	return { points = points, moves = list, enough = total(now) <= 0, dps = M.dps(now), ehp = now.TotalEHP,
+		stillMissing = { Str = missing(now, "Str"), Dex = missing(now, "Dex"), Int = missing(now, "Int") } }
+end
+
+-- Takes passives out of the loaded build and adds others with their path, for calculations that need the whole build.
+-- Both are lists of names (or "#id") separated by "|". Returns what was changed, or nil and an error text.
+function M.respec(removed, added)
+	local spec, done = build.spec, {}
+	local function change(names, taking)
+		for name in (names or ""):gmatch("[^|]+") do
+			name = name:gsub("^%s+", ""):gsub("%s+$", "")
+			local id, best = tonumber(name:match("^#(%d+)$")), nil
+			for nodeId, node in pairs(spec.nodes) do
+				if (id and nodeId == id or not id and node.dn and node.dn:lower() == name:lower())
+					and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" and not M.isQuestNode(node) then
+					-- The same name several times: the one that moves the fewest points
+					local size = taking and node.alloc and #(node.depends or {}) or not taking and not node.alloc and node.path and node.pathDist
+					if size and (not best or size < best.size or size == best.size and nodeId < best.node.id) then best = { node = node, size = size } end
+				end
+			end
+			if not best or best.size >= 1000 then
+				return "No passive named '" .. name .. "' that " .. (taking and "is allocated." or "can be allocated.")
+			end
+			local entry = { name = best.node.dn, points = 0, with = {} }
+			for _, n in ipairs(taking and best.node.depends or best.node.path) do
+				entry.points = entry.points + 1
+				if n ~= best.node then entry.with[#entry.with + 1] = n.dn end
+			end
+			if taking then spec:DeallocNode(best.node) else spec:AllocNode(best.node) end
+			entry.removed = taking
+			done[#done + 1] = entry
+		end
+	end
+	local err = change(removed, true) or change(added, false)
+	if err then return nil, err end
+	if #done > 0 then
+		build.buildFlag = true
+		runCallback("OnFrame")
+	end
+	return done
+end
+
 -- Puts an item (its text in a file) into a slot of the loaded build, for calculations that need the whole build.
 -- Without a file nothing changes. As in compare_item.lua, an item without a quality line has none.
 function M.wear(path, slotName)

@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from poe2_assistant import combat  # noqa: E402
 from poe2_assistant.combat import Attack, Fighter, Vanish  # noqa: E402
 
-BEST = {"dash_copies": 1.0, "dash_daggers": 2, "shades_live": 1.0, "reach": 1.0, "impales": 1.0, "glory_when_full": True, "third_strike": False, "pause": 0.0}
+BEST = {"dash_copies": 1.0, "dash_daggers": 2, "shades_live": 1.0, "reach": 1.0, "impales": 1.0, "glory_when_full": True, "third_strike": False, "high_alert": True, "pause": 0.0}
 
 
 def fighter(attacks, vanish=(), eclipse=None, **kw):
@@ -123,6 +123,16 @@ class Measuring(unittest.TestCase):
     def test_every_assumption_is_a_range(self):
         self.assertEqual(set(combat.assumptions(False)), set(BEST))
 
+
+    def test_high_alert_after_stealth(self):
+        x = Attack("Stab", 100, 120, 0.5, 0.5, alert={"normal": 1.3, "ambush": 1.2})
+        f = fighter([x], [Vanish("Shroud", 0.5, 100, 1, 0, 0, 6)], darkness_regen=0, max_darkness=0)
+        _, log = play(f, order("Stab"), 12)
+        # The Hit that ends Stealth comes before High Alert; the 8 seconds after it count
+        self.assertEqual((log[0]["damage"], log[1]["damage"], log[-1]["damage"]), (180, 130, 100))
+        self.assertEqual({x["damage"] for x in log if 1 < x["t"] < 9}, {130})
+        _, log = play(f, order("Stab"), 12, high_alert=False)
+        self.assertEqual(log[1]["damage"], 100)
 
 
 class Compare(unittest.TestCase):

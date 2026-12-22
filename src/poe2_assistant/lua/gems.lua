@@ -173,7 +173,7 @@ end
 
 local group = build.skillsTab.socketGroupList[idx]
 local function round(v) return math.floor(v * 10 + 0.5) / 10 end
-lastMana = nil
+local lastMana, lastBalance
 
 -- Full recalculation (gem changes need it; the lightweight calculator keeps the old skill setup)
 local function dps()
@@ -182,11 +182,12 @@ local function dps()
 	runCallback("OnFrame")
 	local o = build.calcsTab.mainOutput
 	lastMana = o.ManaPerSecondCost  -- mana cost per second of this setup
+	lastBalance = C.manaOf(o)
 	return C.dps(o)
 end
 
 local base = dps()
-local baseMana = lastMana
+local baseMana, baseBalance = lastMana, lastBalance
 if base <= 0 then
 	-- No damage to rate by: list the supports PoB allows for this skill (any part of it, e.g. a triggered
 	-- attack), with their description and the part they apply to
@@ -296,11 +297,11 @@ local function tryWith(gemData, disable)
 	if disable then disable.enabled = false end
 	build.skillsTab:ProcessSocketGroup(group)
 	local ok, v = pcall(dps)
-	local mana = lastMana
+	local mana, balance = lastMana, lastBalance
 	table.remove(group.gemList)
 	if disable then disable.enabled = true end
 	build.skillsTab:ProcessSocketGroup(group)
-	return ok and v or nil, mana and round(mana) or nil
+	return ok and v or nil, mana and round(mana) or nil, balance
 end
 
 local candidates = {}
@@ -312,7 +313,7 @@ for _, gemData in pairs(data.gems) do
 		and (not maxTier or not gemData.Tier or gemData.Tier == 0 or gemData.Tier <= maxTier) then
 		seenName[gemData.name] = true
 		evaluated = evaluated + 1
-		local v, mana = tryWith(gemData)
+		local v, mana, balance = tryWith(gemData)
 		if v and v > base * 1.001 then
 			local sameFamily
 			local fam = families(ge)
@@ -324,7 +325,7 @@ for _, gemData in pairs(data.gems) do
 			candidates[#candidates + 1] = {
 				name = gemData.name, gemData = gemData, tier = gemData.Tier,
 				usageCondition = C.hasUsageCondition(ge) and ge.description or nil,
-				dpsPercentIfAdded = pct(v), manaPerSecond = mana, notCalculated = C.unmappedStats(ge),
+				dpsPercentIfAdded = pct(v), manaPerSecond = mana, mana = balance, notCalculated = C.unmappedStats(ge),
 				replacesSameFamily = sameFamily,
 				usedInOtherSkills = usedIn[ge.id],
 			}
@@ -348,10 +349,10 @@ local swaps = {}
 for _, cur in ipairs(current) do
 	for i = 1, math.min(15, #verified) do
 		local c = verified[i]
-		local v, mana = tryWith(c.gemData, cur.gem)
+		local v, mana, balance = tryWith(c.gemData, cur.gem)
 		if v then
 			swaps[#swaps + 1] = { remove = cur.name, add = c.name, dpsPercent = pct(v), tier = c.tier,
-				manaPerSecond = mana, usageCondition = c.usageCondition,
+				manaPerSecond = mana, mana = balance, usageCondition = c.usageCondition,
 				removedNotCalculated = cur.notCalculated }
 		end
 	end
@@ -436,6 +437,7 @@ C.emit({
 	skill = skillName,
 	dps = round(base),
 	manaPerSecond = baseMana and round(baseMana) or nil,
+	manaNow = baseBalance,
 	maxTier = maxTier,
 	bestCombination = fill,
 	currentSupports = strip(current, #current),

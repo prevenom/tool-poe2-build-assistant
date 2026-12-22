@@ -1,10 +1,13 @@
 -- What a build consists of and what each part does in PoB: skills with supports, every item line and every
 -- allocated passive with its text, whether PoB understands it, and what changes when it is taken away.
 -- analysis.py works out from this what the build lives on.
--- Arguments: 1 = path to the build XML, 2 = file with an item to put on first, 3 = its slot (both optional)
+-- Arguments: 1 = path to the build XML, 2 = file with an item to put on first, 3 = its slot,
+-- 4 and 5 = passives to take out and to add, names separated by "|" (all optional)
 local C = dofile(POBTOOL_DIR .. "/common.lua")
 C.loadBuild(POBTOOL_ARGS[1])
 C.wear(POBTOOL_ARGS[2], POBTOOL_ARGS[3])
+local changedPassives, problem = C.respec(POBTOOL_ARGS[4], POBTOOL_ARGS[5])
+if problem then C.emit({ error = problem }) return end
 
 local calc = build.calcsTab:GetMiscCalculator()
 local function round(v) return math.floor((v or 0) * 10 + 0.5) / 10 end

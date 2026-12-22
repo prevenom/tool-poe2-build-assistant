@@ -30,10 +30,14 @@ TOOLS = [
                            "Shade copies, Eclipse, mana. Returns a damage range, the best order of skills found, what each mechanic adds and which "
                            "open question matters most. Use it for 'how much damage do I really do', 'in which order should I use my skills', "
                            "'what do my Shades or Eclipse add'. With item_nr it compares the fight with and without a pasted item instead, "
-                           "always with the same order of skills on both sides.",
+                           "with remove_passives and add_passives a change of the passive tree, always with the same order of skills on both "
+                           "sides. Use it for passives Path of Building shows with 0 % (Ambush, Darkness, Shades, High Alert).",
             "parameters": {"type": "object", "properties": {
                 "item_nr": {"type": "integer", "description": "Only to compare a pasted item: its number, e.g. 1 for [Item 1]"},
                 "slot": {"type": "string", "description": "Only if the user names the slot ('Weapon 2', 'Ring 1'); otherwise all matching slots are compared"},
+                "remove_passives": {"type": "array", "items": {"type": "string"}, "description": "Only to compare a tree change: exact names of allocated "
+                                                                                                "passives to take out; what hangs on them goes too"},
+                "add_passives": {"type": "array", "items": {"type": "string"}, "description": "Exact names of passives to add; the path is included"},
             }},
         },
     },
@@ -384,6 +388,53 @@ def _stat_changes(before: dict, after: dict) -> dict:
     return res
 
 
+def mana_balance(m: dict | None, now: dict | None = None) -> dict | None:
+    """Mana per second while attacking with the main skill, and how long the pool lasts.
+    m and now: {"cost", "regen", "leech", "pool"} after and before a change."""
+    if not m or not m.get("cost"):
+        return None
+
+    def of(x: dict) -> tuple[float, float | None]:
+        balance = round(x["regen"] + x["leech"] - x["cost"], 1)
+        return balance, round(x["pool"] / -balance, 1) if balance < 0 else None
+
+    def text(balance: float, seconds: float | None) -> str:
+        return f"{balance:+g} per second, " + (f"empty after {seconds:g} s" if seconds is not None else "never runs out")
+    balance, seconds = of(m)
+    out = {"per_second": balance, "empty_after_seconds": seconds,
+           "summary": f"Mana while attacking: regeneration {m['regen']:g} + leech {m['leech']:g} - cost {m['cost']:g} = {text(balance, seconds)}"}
+    if now and now.get("cost"):
+        out["before"] = dict(zip(("per_second", "empty_after_seconds"), of(now)))
+        out["summary"] += f" (now: {text(*of(now))})"
+    return out
+
+
+def _mana_of(stats: dict) -> dict:
+    return {k: stats.get(s) or 0 for k, s in (("cost", "ManaPerSecondCost"), ("regen", "ManaRegenRecovery"), ("leech", "ManaLeechGainRate"), ("pool", "Mana"))}
+
+
+def _mana_change(n: dict, now: dict | None) -> str | None:
+    """The mana line of a suggestion, only if it changes the balance."""
+    m = mana_balance(n.get("mana"), now)
+    return m["summary"] if m and m.get("before") and abs(m["per_second"] - m["before"]["per_second"]) >= 0.5 else None
+
+
+ATTRIBUTE_NAMES = {"Str": "Strength", "Dex": "Dexterity", "Int": "Intelligence"}
+
+
+def attribute_swap(s: dict | None) -> dict | None:
+    """Missing attributes that "+5" attribute passives can cover when switched to another attribute."""
+    if not s or not s.get("points"):
+        return None
+    moves = [{"from": ATTRIBUTE_NAMES[x["from"]], "to": ATTRIBUTE_NAMES[x["to"]], "points": x["points"]} for x in s["moves"]]
+    n = s["points"]
+    text = f"switch {n} attribute passive{'s' if n != 1 else ''} (" + ", ".join(f"{x['points']} from {x['from']} to {x['to']}" for x in moves) + ")"
+    left = {k: round(v, 1) for k, v in (s.get("stillMissing") or {}).items() if v > 0}
+    return {"points": n, "moves": moves, "enough": s["enough"],
+            "summary": f"Usable: {text}" if s["enough"] else f"Not enough even if you {text}: still missing "
+                       + ", ".join(f"{v:g} {ATTRIBUTE_NAMES[k]}" for k, v in left.items())}
+
+
 def _dps_changes(before: dict, after: dict) -> dict:
     res = {}
     for skill in sorted(set(before) | set(after)):
@@ -516,6 +567,9 @@ def condense_slot_needs(r: dict, endgame: bool) -> dict:
         attrs = {k: v["missing"] for k, v in w["attributes"].items() if v["missing"] > 0}
         if attrs:
             entry["attributes_missing_without_it"] = attrs
+            swap = attribute_swap(s.get("attributeSwap"))
+            if swap:
+                entry["attributes_instead"] = swap["summary"]
         entry["overcap_left_without_it"] = {k: res[k]["overcap"] for k in ("Fire", "Cold", "Lightning")}
         entry["without_it"] = (f"life {round(w['life'] - now['life'], 1):+g}, EHP {pct(w['ehp'], now['ehp']):+.1f} %, "
                                f"main skill damage {pct(w['dps'], now['dps']):+.1f} %")
@@ -667,6 +721,7 @@ def condense_trade_filter(needs: dict, craft: tuple[dict, dict] | None, level: i
         "requirements": {"max_level": level,
                          **{f"max_{names[a].lower()}": int(v["value"]) for a, v in w["attributes"].items()}},
         "minimum_values": required + pseudo,
+        **({"attribute_swap": swap} if (swap := attribute_swap(s.get("attributeSwap"))) else {}),
         "keep_from_worn_item": list(merged.values()),
         **({"runes_on_worn_item": runes} if runes else {}),
         **({"only_source_of_leech": only_leech,
@@ -854,6 +909,8 @@ def condense_comparison(r: dict) -> dict:
             "replaces": o["replaces"],
             "all_attribute_requirements_met": not missing_attr,
             "missing_attributes": missing_attr,
+            **({"attribute_swap": swap} if (swap := attribute_swap(o.get("attributeSwap"))) else {}),
+            **({"mana_balance": mana} if (mana := mana_balance(_mana_of(after), _mana_of(before["stats"]))) else {}),
             "main_skill_damage_percent": m["percent"] if m else None,
             "ehp_percent": (round((after["TotalEHP"] / before["stats"]["TotalEHP"] - 1) * 100, 1)
                             if after.get("TotalEHP") and before["stats"].get("TotalEHP") else None),
@@ -911,11 +968,29 @@ def condition_text(c: dict) -> str:
     }.get(k, str(k))
 
 
+def passive_change(old: tuple, new: tuple) -> dict:
+    """What was changed in the tree and what PoB says about it. old and new: (combat.lua, analyse.lua)."""
+    before, after = old[1], new[1]
+    main = before["damage"][0]["skill"]
+    dps = [next((x["dps"] for x in b["damage"] if x["skill"] == main), 0) for b in (before, after)]
+    ehp = [b["stats"].get("TotalEHP") or 0 for b in (before, after)]
+
+    def pct(pair) -> str:
+        return f"{pair[0]:g} -> {pair[1]:g} ({(pair[1] / pair[0] - 1) * 100:+.1f} %)" if pair[0] else f"{pair[0]:g} -> {pair[1]:g}"
+    mana = mana_balance(_mana_of(after["stats"]), _mana_of(before["stats"]))
+    done = new[0].get("changedPassives") or []
+    return {"passives": [f"{'removed' if x.get('removed') else 'added'} {x['name']} ({x['points']} point{'s' if x['points'] != 1 else ''}"
+                         + (f", with {', '.join(x['with'])}" if x.get("with") else "") + ")" for x in done],
+            "points": sum(x["points"] * (-1 if x.get("removed") else 1) for x in done),
+            "path_of_building": f"{main}: DPS {pct(dps)}, EHP {pct(ehp)}",
+            **({"mana_balance": mana} if mana else {})}
+
+
 def _conditions(n: dict) -> list[str]:
     return [condition_text(c) for c in n.get("conditions") or []]
 
 
-def _passive_entry(n: dict) -> dict:
+def _passive_entry(n: dict, mana_now: dict | None = None) -> dict:
     pts = n["points"]
     out = {
         # Ready-made text, so the model does not mix up totals and per-point values
@@ -925,6 +1000,7 @@ def _passive_entry(n: dict) -> dict:
         "dps_percent_per_point": n["dpsPercentPerPoint"],
         "ehp_percent_per_point": n["ehpPercentPerPoint"],
         "changes": n.get("change") or {},
+        **({"mana_balance": mana} if (mana := _mana_change(n, mana_now)) else {}),
     }
     if n.get("via"):
         out["path_through"] = n["via"]
@@ -942,8 +1018,8 @@ def condense_passives(r: dict) -> dict:
     return {
         "main_skill": r.get("mainSkill"),
         "max_points_per_suggestion": r.get("maxPoints"),
-        "best_for_damage": [_passive_entry(n) for n in r.get("bestForDamage") or []],
-        "best_for_defence": [_passive_entry(n) for n in r.get("bestForDefence") or []],
+        "best_for_damage": [_passive_entry(n, r.get("manaNow")) for n in r.get("bestForDamage") or []],
+        "best_for_defence": [_passive_entry(n, r.get("manaNow")) for n in r.get("bestForDefence") or []],
         "note": r.get("note"),
     }
 
@@ -953,7 +1029,7 @@ def condense_passive_node(r: dict) -> dict:
         return r
     n = r["node"]
     if not n.get("allocated"):
-        return {"main_skill": r.get("mainSkill"), "allocated": False, **_passive_entry(n), "note": r.get("note")}
+        return {"main_skill": r.get("mainSkill"), "allocated": False, **_passive_entry(n, r.get("manaNow")), "note": r.get("note")}
     pts = n["pointsFreedIfRemoved"]
     return {
         "main_skill": r.get("mainSkill"),
@@ -962,6 +1038,7 @@ def condense_passive_node(r: dict) -> dict:
                    f"DPS {n['dpsPercentIfRemoved']:+.1f} %, EHP {n['ehpPercentIfRemoved']:+.1f} %",
         "stats": n.get("stats") or [],
         "changes_if_removed": n.get("changeIfRemoved") or {},
+        **({"mana_balance": mana} if (mana := _mana_change(n, r.get("manaNow"))) else {}),
         **({"conditions": _conditions(n)} if n.get("conditions") else {}),
     }
 
@@ -1013,7 +1090,9 @@ def condense_gems(r: dict, mana_regen: float | None = None, supports_per_skill: 
         m = c.get("manaPerSecond")
         if base_mana is None or m is None or abs(m - base_mana) < 0.5:
             return ""
-        return f"; mana cost {base_mana} -> {m}/s" + (" (mana balance is already negative)" if short and m > base_mana else "")
+        b = mana_balance(c.get("mana"), r.get("manaNow"))
+        return f"; mana cost {base_mana} -> {m}/s" + (f", balance {b['per_second']:+g}/s" + (f", empty after {b['empty_after_seconds']:g} s" if b["empty_after_seconds"] else "")
+                                                      if b else " (mana balance is already negative)" if short and m > base_mana else "")
 
     def add_line(c: dict) -> str:
         line = f"{c['name']} (tier {c['tier']}): DPS {c['dpsPercentIfAdded']:+.1f} % if added (needs a free support socket){mana(c)}"
@@ -1047,6 +1126,7 @@ def condense_gems(r: dict, mana_regen: float | None = None, supports_per_skill: 
             "note": "Calculated together by PoB: each support is added on top of the ones before it. Supports that "
                     "add no damage were replaced first, so they free a socket too.",
         }} if r.get("bestCombination") else {}),
+        **({"mana_balance_now": now["summary"]} if (now := mana_balance(r.get("manaNow"))) else {}),
         "mana_per_second_now": base_mana, "mana_regeneration_per_second": mana_regen,
         **({"max_tier": r["maxTier"]} if r.get("maxTier") else {}),
         **({"supports_in_use_per_skill": supports_per_skill,
@@ -1247,10 +1327,31 @@ class Toolbox:
             for o, job in zip(options, jobs):
                 out.append({"slot": o["slot"], "replaces": o["replaces"], "path_of_building": o["main_skill_damage_summary"],
                             "missing_attributes": o["missing_attributes"],
+                            **{k: o[k] for k in ("attribute_swap", "mana_balance") if k in o},
                             "simulated": combat.compare_report(old, tuple(x.result() for x in job), text)})
         return {"item": r["item"], "options": out,
                 "note": "own simulation, NOT Path of Building. Each row keeps ONE order of skills on both sides ([without, with the item]). Give the change as "
-                        "a range over the rows; differences of a few percent between two items are no clear winner."}
+                        "a range over the rows; differences below about 5 percent are no clear winner."}
+
+    def compare_fight_passives(self, args: dict) -> dict:
+        """The simulated fight with passives taken out or added against the tree as it is."""
+        if args.get("item_nr"):
+            return {"error": "Compare an item and a change of passives one after the other, not in one call."}
+
+        def names(key: str) -> str:
+            v = args.get(key) or []
+            return "|".join(str(x).strip() for x in ([v] if isinstance(v, str) else v) if str(x).strip())
+        change = {"removed": names("remove_passives"), "added": names("add_passives")}
+        with ThreadPoolExecutor(2) as pool:
+            before, after = [[pool.submit(f, self.pob_path, self.build_xml, config=self.config, **kw) for f in (pob.combat, pob.analyse)]
+                             for kw in ({}, change)]
+            old, new = [tuple(x.result() for x in jobs) for jobs in (before, after)]
+        r = combat.compare_report(old, new, knowledge.game_text(self.pob_path))
+        if "error" in r:
+            return r
+        return {**passive_change(old, new), "simulated": r,
+                "note": "own simulation, NOT Path of Building. Each row keeps ONE order of skills on both sides ([before, after]). Give the change as a range "
+                        "over the rows; differences below about 5 percent are no clear winner. Added attribute passives count as Strength."}
 
     def overview(self) -> dict:
         if self._overview is None:
@@ -1379,6 +1480,8 @@ class Toolbox:
             if name == "analyse_build":
                 self.analysis = r = analysis.analyse(pob.analyse(self.pob_path, self.build_xml, config=self.config), knowledge.game_text(self.pob_path))
                 return json.dumps(r, ensure_ascii=False)
+            if name == "simulate_fight" and (args.get("remove_passives") or args.get("add_passives")):
+                return json.dumps(self.compare_fight_passives(args), ensure_ascii=False)
             if name == "simulate_fight" and args.get("item_nr"):
                 return json.dumps(self.compare_fight(args), ensure_ascii=False)
             if name == "simulate_fight":

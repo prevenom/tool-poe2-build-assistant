@@ -78,6 +78,7 @@ for _, slotName in ipairs(slots) do
 			replaces = C.itemSummary(C.equipped(slotName)) or "(empty)",
 			stats = C.stats(o),
 			dps = C.dpsBySkill(calc, extra),
+			attributeSwap = C.attributeSwap(calc, { repSlotName = slotName, repItem = item, mainSocketGroup = mainIdx }, o),
 		}
 		-- Skills granted by the replaced item that the new one does not grant, and the other way round
 		local lost, gained, had = {}, {}, {}

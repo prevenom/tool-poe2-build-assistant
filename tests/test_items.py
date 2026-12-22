@@ -287,6 +287,23 @@ class CondensePassives(unittest.TestCase):
         self.assertEqual([(x["kind"], x["in_rune"]) for x in f["only_source_of_leech"]], [("life", False), ("mana", True)])
         self.assertIn("29.9 per second", f["leech_warning"])
 
+    def test_mana_balance(self):
+        from poe2_assistant.tools import mana_balance
+        now = {"cost": 116, "regen": 59, "leech": 39, "pool": 720}
+        m = mana_balance({**now, "leech": 0}, now)
+        self.assertEqual((m["per_second"], m["empty_after_seconds"]), (-57, 12.6))
+        self.assertEqual(m["before"], {"per_second": -18, "empty_after_seconds": 40.0})
+        self.assertIn("never runs out", mana_balance({**now, "cost": 90})["summary"])
+        self.assertIsNone(mana_balance({**now, "cost": 0}))
+
+    def test_attribute_swap(self):
+        from poe2_assistant.tools import attribute_swap
+        s = {"points": 2, "moves": [{"from": "Dex", "to": "Int", "points": 2}], "enough": True, "stillMissing": {"Str": 0, "Dex": 0, "Int": 0}}
+        self.assertEqual(attribute_swap(s)["summary"], "Usable: switch 2 attribute passives (2 from Dexterity to Intelligence)")
+        self.assertIn("still missing 3 Intelligence", attribute_swap({**s, "enough": False, "stillMissing": {"Int": 3}})["summary"])
+        self.assertIsNone(attribute_swap({**s, "points": 0}))
+        self.assertIsNone(attribute_swap(None))
+
     def test_respec_conditions_and_mana_note_once(self):
         from poe2_assistant.tools import condense_respec
         mana = {"kind": "manaShort", "manaMissingPerSecond": 28.6}

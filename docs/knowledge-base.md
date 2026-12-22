@@ -45,6 +45,11 @@ Torture and mana, by the rules in the game's texts. It tries many simple orders 
 - **Comparing an item:** `simulate_fight` with `item_nr` puts the pasted item on and plays both builds with the same orders of skills. Two separate results
   must not be compared: several orders are often about equally good, and a small change of gear swaps the best one. Every order that comes within 10 % of
   the best is listed with its own change. Runes stay on the worn item, so a pasted item without them can lose the build's only mana leech; the result says so.
+- **Comparing passives:** `remove_passives` and `add_passives` (exact names) do the same for the tree, for passives PoB shows with 0 %. What hangs on a
+  removed passive goes too; added ones bring their path.
+- **High Alert:** the game puts nearby enemies on High Alert for 8 s when Stealth is broken. Bonuses against High Alert Enemies count in that time in the
+  best run only, because nobody has measured yet whether bosses take it.
+- **Differences below about 5 %** say nothing: the timing of Eclipse and Stealth moves the result by that much.
 - **Not covered:** Blade Vortex, Poison, Bleeding, Impale damage, Traps, skills that wait for an enemy Hit, movement, and that enemy
   armour holds back small Hits more than large ones. It is not PoB's DPS and no promise.
 - **Sources of the two most important numbers:** a Shade's copy deals 50 % less damage (keyword text on echoing Skills); the dash of Shadow Assault is

@@ -81,20 +81,20 @@ def _with_text_file(text: str, prefix: str, fn):
 
 # Paths are made absolute because the Lua scripts run in PoB's src/ folder.
 
-def analyse(pob_path: str, build_xml: str, config: str | None = None, item_text: str = "", slot: str = "") -> dict:
-    """item_text and slot: with this item put on."""
+def analyse(pob_path: str, build_xml: str, config: str | None = None, item_text: str = "", slot: str = "", removed: str = "", added: str = "") -> dict:
+    """item_text and slot: with this item put on. removed and added: with these passives changed (names separated by "|")."""
     if not item_text:
-        return run(pob_path, "analyse.lua", os.path.abspath(build_xml), config=config)
+        return run(pob_path, "analyse.lua", os.path.abspath(build_xml), "", "", removed, added, config=config)
     return _with_text_file(item_text, "poe2-item-", lambda p: run(
-        pob_path, "analyse.lua", os.path.abspath(build_xml), p, slot, config=config))
+        pob_path, "analyse.lua", os.path.abspath(build_xml), p, slot, removed, added, config=config))
 
 
-def combat(pob_path: str, build_xml: str, config: str | None = None, item_text: str = "", slot: str = "") -> dict:
-    """item_text and slot: with this item put on."""
+def combat(pob_path: str, build_xml: str, config: str | None = None, item_text: str = "", slot: str = "", removed: str = "", added: str = "") -> dict:
+    """item_text and slot: with this item put on. removed and added: with these passives changed (names separated by "|")."""
     if not item_text:
-        return run(pob_path, "combat.lua", os.path.abspath(build_xml), config=config)
+        return run(pob_path, "combat.lua", os.path.abspath(build_xml), "", "", removed, added, config=config)
     return _with_text_file(item_text, "poe2-item-", lambda p: run(
-        pob_path, "combat.lua", os.path.abspath(build_xml), p, slot, config=config))
+        pob_path, "combat.lua", os.path.abspath(build_xml), p, slot, removed, added, config=config))
 
 
 def build_info(pob_path: str, build_xml: str, config: str | None = None) -> dict:

@@ -19,7 +19,7 @@ end
 
 local KEYS = { "Life", "EnergyShield", "Mana", "TotalEHP", "Armour", "Evasion",
 	"FireResist", "ColdResist", "LightningResist", "ChaosResist", "Str", "Dex", "Int",
-	"ManaPerSecondCost", "ManaRegenRecovery" }
+	"ManaPerSecondCost", "ManaRegenRecovery", "ManaLeechGainRate" }
 
 -- "Have you Crit Recently?" left off (common.lua decides): nodes with a "Critical Hit Recently" condition are
 -- worth their value weighted by how often the condition holds. They are calculated once without and once with
@@ -136,6 +136,7 @@ local function evaluate(node, override, points)
 	r.via = via
 	r.attributeNodesOnPath = attributes
 	r.change = changes(m, b)
+	r.mana = C.manaOf(m)
 	r.dpsPercent = round(pct(m.dps, b.dps))
 	r.ehpPercent = round(pct(m.TotalEHP, b.TotalEHP))
 	r.conditions = conditions(node)
@@ -158,6 +159,7 @@ end
 
 local result = {
 	mainSkill = mainName,
+	manaNow = C.manaOf(base),
 	base = { dps = round(base.dps), Life = base.Life, TotalEHP = round(base.TotalEHP) },
 	note = "Attribute nodes on a path are counted without a stat; in game you choose +5 Str, Dex or Int for each.",
 }
@@ -242,6 +244,7 @@ elseif mode == "node" then
 		r.allocated = true
 		r.pointsFreedIfRemoved = count
 		r.changeIfRemoved = changes(m, b)
+		r.mana = C.manaOf(m)
 		r.dpsPercentIfRemoved = round(pct(m.dps, b.dps))
 		r.ehpPercentIfRemoved = round(pct(m.TotalEHP, b.TotalEHP))
 		r.conditions = conditions(allocated)
@@ -440,7 +443,7 @@ elseif mode == "respec" then
 		local w = calc({ mainSocketGroup = mainIdx, removeNodes = removed, addNodes = added, conditions = CRIT_CONDITIONS })
 		local mixed = setmetatable({}, { __index = o })
 		mixed.CombinedDPS = noCrit.p * C.dps(o) + (1 - noCrit.p) * C.dps(w)  -- read back through C.dps
-		for _, k in ipairs({ "TotalEHP", "ManaPerSecondCost", "ManaRegenRecovery" }) do
+		for _, k in ipairs({ "TotalEHP", "ManaPerSecondCost", "ManaRegenRecovery", "ManaLeechGainRate", "Mana" }) do
 			if type(o[k]) == "number" then mixed[k] = noCrit.p * o[k] + (1 - noCrit.p) * (w[k] or 0) end
 		end
 		return mixed

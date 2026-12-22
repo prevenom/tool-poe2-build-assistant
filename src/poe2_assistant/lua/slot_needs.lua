@@ -78,7 +78,8 @@ for _, slotName in ipairs(SLOTS) do
 				end
 			end
 			result.slots[#result.slots + 1] = { slot = slotName, item = C.itemSummary(item), itemClass = item.base and item.base.type,
-				lines = lines, without = view(o), leechOnlyHere = leechOnlyHere(slotName, item, base) }
+				lines = lines, without = view(o), leechOnlyHere = leechOnlyHere(slotName, item, base),
+				attributeSwap = C.attributeSwap(calc, { repSlotName = slotName, mainSocketGroup = mainIdx }, o) }
 		else
 			result.slots[#result.slots + 1] = { slot = slotName, item = C.itemSummary(item), error = tostring(o) }
 		end

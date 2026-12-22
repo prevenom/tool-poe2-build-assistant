@@ -256,6 +256,9 @@ function renderItems() {
       `<div class="facts">` +
         `<div class="fact"><span class="dot ${o.all_attribute_requirements_met ? "ok" : "danger"}"></span>${o.all_attribute_requirements_met ? t("Attribute requirements met") :
           t("Missing attributes: {list}", { list: Object.entries(o.missing_attributes).map(([a, n]) => `${t(STAT_NAMES[a])} ${fmt(n)}`).join(", ") })}</div>` +
+        (o.attribute_swap ? `<div class="fact"><span class="dot ${o.attribute_swap.enough ? "ok" : "danger"}"></span>${esc(swapText(o.attribute_swap))}</div>` : "") +
+        (o.mana_balance ? `<div class="fact"><span class="dot ${o.mana_balance.per_second < 0 ? "warn" : "ok"}"></span>${esc(manaText(o.mana_balance.per_second, o.mana_balance.empty_after_seconds) +
+          (o.mana_balance.before ? ` (${t("now")}: ${manaValue(o.mana_balance.before.per_second, o.mana_balance.before.empty_after_seconds)})` : ""))}</div>` : "") +
         `<div class="fact"><span class="dot ${o.resistances_below_max_after.length ? "warn" : "ok"}"></span>${o.resistances_below_max_after.length ?
           esc(t("Below max afterwards: {list}", { list: Object.entries(o.resistances_missing_after || {})
             .map(([k, n]) => t("{res} {v} % ({n} missing)", { res: t(k), v: fmt(o.resistances[k]?.after), n: fmt(n) })).join(", ") })) : t("All resistances at max")}</div>` +
@@ -386,6 +389,15 @@ async function loadTradeFilter(slot) {
   catch (e) { S.tf = { slot, error: e.message }; }
   renderTradeFilter();
 }
+// Attribute passives that can be switched to cover missing attributes
+function swapText(s) {
+  const list = s.moves.map((m) => `${fmt(m.points)} × ${t(m.from)} → ${t(m.to)}`).join(", ");
+  return s.enough ? t("Usable if you switch attribute passives: {list}", { list }) : t("Switching attribute passives is not enough: {list}", { list });
+}
+// Mana per second while attacking, and how long the pool lasts
+const manaValue = (v, s) => `${v > 0 ? "+" : ""}${fmt(v, 1)}/s, ` + (v < 0 ? t("empty after {s} s", { s: fmt(s, 0) }) : t("never runs out"));
+const manaText = (v, s) => `${t("Mana while attacking")}: ${manaValue(v, s)}`;
+const manaRaw = (m) => { const b = Math.round((m.regen + m.leech - m.cost) * 10) / 10; return [b, b < 0 ? m.pool / -b : null]; };
 // The worn item is the only source of life or mana leech: a swap would end it unnoticed
 function leechWarning(x) {
   const v = { rate: fmt(x.per_second, 1) };
@@ -422,6 +434,7 @@ function renderTradeFilter() {
     `<tr><td>${t("Max. level requirement")}</td><td class="v">${r.max_level}</td></tr>` +
     `<tr><td>${t("Max. requirements")}</td><td class="v">Str ${r.max_strength} · Dex ${r.max_dexterity} · Int ${r.max_intelligence}</td></tr></table>` +
     (f.runes_on_worn_item?.length ? `<div class="note">${esc(t("Runes on the worn item come off with it and can be socketed again: {lines}", { lines: f.runes_on_worn_item.join("; ") }))}</div>` : "") +
+    (f.attribute_swap ? `<div class="note">${esc(t("Instead of the missing attributes on the item") + ": " + swapText(f.attribute_swap))}</div>` : "") +
     (f.only_source_of_leech || []).map((x) => `<div class="note">${esc(leechWarning(x))}</div>`).join("") +
     `<div class="line" style="margin-top:10px"><button class="btn primary small" id="tfCopy">${t("Copy as text")}</button>` +
     `<a class="btn small" href="https://www.pathofexile.com/trade2" target="_blank" rel="noopener noreferrer">${t("Open the trade site")}</a></div></section>` +
@@ -480,7 +493,7 @@ function gemSocketOptions(skill) {
 }
 // Mana cost per second of the skill before and after a change (matters when mana runs short)
 const manaNote = (g, x) => (g.manaPerSecond != null && x.manaPerSecond != null && Math.abs(x.manaPerSecond - g.manaPerSecond) >= 0.5)
-  ? ` · ${esc(t("mana {a} → {b}/s", { a: fmt(g.manaPerSecond, 1), b: fmt(x.manaPerSecond, 1) }))}` : "";
+  ? ` · ${esc(t("mana {a} → {b}/s", { a: fmt(g.manaPerSecond, 1), b: fmt(x.manaPerSecond, 1) }) + (x.mana?.cost ? ` (${manaValue(...manaRaw(x.mana))})` : ""))}` : "";
 // Gem text PoB does not calculate (unmappedStats from the Lua side)
 const ncText = (nc) => ((nc.lines || []).filter((l) => l.trim()).join("; ") || (nc.ids || []).join(", "));
 function manaPanel(g) {
@@ -1410,6 +1423,8 @@ function renderInspector() {
           (r.pointsFreedIfRemoved > 1 ? `<div class="note">${t("Includes every node that is only connected through it.")}</div>` : "")
         : `<div>${t("{n} point(s) with path: DPS {dps}, EHP {ehp}", { n: r.points,
             dps: `<b class="${sign(r.dpsPercent)}">${pct(r.dpsPercent)}</b>`, ehp: `<b class="${sign(r.ehpPercent)}">${pct(r.ehpPercent)}</b>` })}</div>`;
+      if (r.mana?.cost && ev.manaNow && Math.abs(manaRaw(r.mana)[0] - manaRaw(ev.manaNow)[0]) >= 0.5)
+        html += `<div class="note">${esc(`${manaText(...manaRaw(r.mana))} (${t("now")}: ${manaValue(...manaRaw(ev.manaNow))})`)}</div>`;
       html += condNotes(r);
     }
     else if (n.t !== "c" && n.t !== "j" && !n.asc) html += `<button class="btn" id="evalBtn">${n.a ? t("What would removing it cost?") : t("What would it give?")}</button>`;

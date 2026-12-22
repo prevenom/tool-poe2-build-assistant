@@ -1,17 +1,25 @@
 -- What combat.py needs for a simulated fight: damage and time per use for every part of every skill, once as a normal
 -- attack and once with the "with Ambushing Skills" bonuses, which PoB otherwise drops, turned into plain ones.
--- Arguments: 1 = path to the build XML, 2 = file with an item to put on first, 3 = its slot (both optional)
+-- Arguments: 1 = path to the build XML, 2 = file with an item to put on first, 3 = its slot,
+-- 4 and 5 = passives to take out and to add, names separated by "|" (all optional)
 local C = dofile(POBTOOL_DIR .. "/common.lua")
 C.loadBuild(POBTOOL_ARGS[1])
 C.wear(POBTOOL_ARGS[2], POBTOOL_ARGS[3])
+local changedPassives, problem = C.respec(POBTOOL_ARGS[4], POBTOOL_ARGS[5])
+if problem then C.emit({ error = problem }) return end
 
 local cfg = build.configTab
 local set = cfg.configSets and cfg.configSets[cfg.activeConfigSetId]
 local TITLE = "Ambush (assistant)"
 
 -- "15% increased Damage with Ambushing Skills" -> "15% increased Attack Damage", and what stays out
-local ambush, unused = {}, {}
+-- "30% increased Damage against High Alert Enemies": PoB drops this condition too
+local ambush, alert, unused = {}, {}, {}
 local function read(text)
+	local alertDmg = text:match("^(%d+)%% increased Damage against High Alert Enemies$")
+	local alertBonus = text:match("^(%d+)%% increased Critical Damage Bonus against High Alert Enemies$")
+	if alertDmg then alert[#alert + 1] = alertDmg .. "% increased Attack Damage" end
+	if alertBonus then alert[#alert + 1] = alertBonus .. "% increased Critical Damage Bonus for Attack Damage" end
 	if not text:lower():find("ambush", 1, true) then return end
 	local dmg = text:match("^(%d+)%% increased Damage with Ambushing Skills$")
 	local crit = text:match("^(%d+)%% increased Critical Hit [Cc]hance with Ambushing Skills$")
@@ -33,16 +41,20 @@ for _, slot in ipairs(build.itemsTab.orderedSlots) do
 	end
 end
 local notParsed = {}
-for _, l in ipairs(ambush) do
-	local mods, extra = modLib.parseMod(l)
-	if not mods or extra then notParsed[#notParsed + 1] = l end
+for _, list in ipairs({ ambush, alert }) do
+	for _, l in ipairs(list) do
+		local mods, extra = modLib.parseMod(l)
+		if not mods or extra then notParsed[#notParsed + 1] = l end
+	end
 end
 
-local function rebuild(on)
+local function rebuild(...)
 	for i = #set.customModsList, 1, -1 do
 		if set.customModsList[i].title == TITLE then table.remove(set.customModsList, i) end
 	end
-	if on then table.insert(set.customModsList, { title = TITLE, enabled = true, text = table.concat(ambush, "\n") }) end
+	local lines = {}
+	for _, list in ipairs({ ... }) do for _, l in ipairs(list) do lines[#lines + 1] = l end end
+	if #lines > 0 then table.insert(set.customModsList, { title = TITLE, enabled = true, text = table.concat(lines, "\n") }) end
 	cfg:BuildModList()
 	build.buildFlag = true
 	runCallback("OnFrame")
@@ -106,21 +118,28 @@ local function measure(key)
 	end
 end
 
-rebuild(false)
+rebuild()
 measure("normal")
 local main = build.calcsTab.mainOutput
 local stats = { mana = main.Mana or 0, manaRegen = main.ManaRegenRecovery or 0 }
-if #ambush > 0 then rebuild(true) end
+if #ambush > 0 then rebuild(ambush) end
 measure("ambush")
+if #alert > 0 then
+	rebuild(alert)
+	measure("alert")
+	rebuild(ambush, alert)
+	measure("ambushAlert")
+end
 
 local out = {}
 for _, s in ipairs(skills) do
 	local parts = {}
 	for _, p in ipairs(s.parts) do
-		if p.found then parts[#parts + 1] = { label = p.label, own = p.own, stats = p.stats, normal = p.normal, ambush = p.ambush } end
+		if p.found then parts[#parts + 1] = { label = p.label, own = p.own, stats = p.stats, normal = p.normal, ambush = p.ambush,
+			alert = p.alert, ambushAlert = p.ambushAlert } end
 	end
 	out[#out + 1] = { name = s.name, index = s.index, supports = s.supports, parts = parts }
 end
 C.emit({ class = build.spec.curClassName, ascendancy = build.spec.curAscendClassName, skills = out, stats = stats,
-	dualWield = (C.equipped("Weapon 1") and C.equipped("Weapon 1").weaponData and C.equipped("Weapon 2") and C.equipped("Weapon 2").weaponData) and true or false, ambushLines = ambush,
+	dualWield = (C.equipped("Weapon 1") and C.equipped("Weapon 1").weaponData and C.equipped("Weapon 2") and C.equipped("Weapon 2").weaponData) and true or false, ambushLines = ambush, alertLines = alert, changedPassives = changedPassives,
 	ambushLinesNotCounted = unused, notParsed = notParsed })
