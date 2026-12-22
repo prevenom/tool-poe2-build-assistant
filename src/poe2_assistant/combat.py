@@ -36,7 +36,7 @@ ASSUMPTIONS = (
     ("glory_when_full", False, True, "Darkness gained at the maximum still counts as Glory for Eclipse"),
     ("third_strike", False, True, "the third strike of Shadow Assault hits as well as its Shades"),
     ("high_alert", False, True, "a boss goes on High Alert after your Stealth like other enemies, so your bonuses against High Alert Enemies count"),
-    # Five recorded boss fights: the bar filled 2.2 (twice), 2.2 to 2.5, 2.8 and 5 times as fast as PoB's numbers for a level 82 map boss
+    # Six recorded boss fights: the bar filled 2.2 (twice), about 2.2 (twice), 2.8 and 5 times as fast as PoB's numbers for a level 82 map boss
     ("stun_speed", 2.2, 5, "a boss's Stun bar fills {hi} times as fast as Path of Building says and not {lo} times"),
     # One Heavy Stun ended after 3 s; two bosses died in theirs after 3.2 s and 4.3 s, with a bar that would have lasted about 6 s; a fifth one held for about 5 s
     ("stun_time", 3, 6, "a Heavy Stun holds the boss for {hi} s and not {lo} s"),
@@ -241,11 +241,12 @@ def report(data: dict, build: dict, text: dict) -> dict:
         "path_of_building": f"{r['plain']['skill']} alone: {r['plain']['dps']} DPS without Ambush, Darkness and Shades",
         "best_order_found": f"{o['filler']} all the time; enter Stealth at {100 * o['threshold']:.0f} % Darkness and Ambush with {o['ambush']}"
                             + (f"; {o['refill']} on the Engulfed boss to refill Darkness" if o["refill"] else "")
-                            + ("; Eclipse as soon as Glory is full" + (f" and at least {o['eclipse_shades']} Shades are out" if o["eclipse_shades"] else "") if f.eclipse else "")
+                            + ("; Eclipse as soon as Glory is full" + (f" and at least {o['eclipse_shades']} Shades are out" if o["eclipse_shades"] else "")
+                               + (" and Darkness is almost full" if o["eclipse_darkness"] else "") if f.eclipse else "")
                             + (f"; only {o['stunned']} while the boss is Heavy Stunned" if o["stunned"] else ""),
         **({"while_heavy_stunned": {"dps_careful_and_best": r["stunned_dps"], "first_stun_after_seconds": r["first_stun"],
                                     "heavy_stuns_in_60_seconds": r["per_minute"]["heavy_stuns"],
-                                    "meaning": "map boss; from five recorded fights and the game's texts, not from Path of Building"}}
+                                    "meaning": "map boss; from six recorded fights and the game's texts, not from Path of Building"}}
            if r["first_stun"] else {}),
         **({"nearly_as_good": f"{r['close']} other combinations of skills come within {100 - 100 * CLOSE:.0f} % of the best (see other_orders): the order found "
                               "is no clear winner, and a small change of gear can swap it. Compare items or passives only with one call of simulate_fight"}
@@ -263,7 +264,10 @@ def report(data: dict, build: dict, text: dict) -> dict:
 def _leaves_text(x: dict) -> dict:
     out = {"dps_careful_and_best": x["leaves"], "dps_if_it_stays": x["stays"],
            "meaning": f"a fight of {AWAY_FIGHT} s in which the boss cannot be Hit for {AWAY} s once; you leave Shades meanwhile. Assumes that Glory and the Stun bar stay"}
-    if x["hold"]:
+    if x["hold"] and min(x["change"][x["hold"]]) < 5:  # differs that much between orders that are about equally good
+        out["eclipse"] = ("hardly matters: keeping Eclipse for the boss's return if it leaves within about {} s changes the damage by {:+d} % (careful) "
+                          "to {:+d} % (best case), and keeping it for longer can cost much more".format(x["hold"], *x["change"][x["hold"]]))
+    elif x["hold"]:
         out["eclipse"] = (f"keep Eclipse for the boss's return if it leaves within about {x['hold']} s, otherwise start it: "
                           "{:+d} % (careful) to {:+d} % (best case) damage against always starting it".format(*x["change"][x["hold"]]))
     elif x["change"]:
@@ -367,10 +371,10 @@ def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: li
             left = t
         return left is not None and t < left + away[1]
 
-    def gain(x: float):
+    def gain(x: float, regen: bool = False):
         nonlocal darkness, glory
-        if ec_end:
-            darkness = min(darkness + 0.2 * x, f.max_darkness)
+        if ec_end:  # "80 % less Darkness gained"; in two recordings the regeneration went on in full
+            darkness = min(darkness + (1 if regen else 0.2) * x, f.max_darkness)
             return  # no Glory while Eclipse is active
         room = f.max_darkness - darkness
         if f.eclipse:
@@ -389,7 +393,7 @@ def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: li
         nonlocal t, mana, darkness, ec_end, ec_since, shades
         count["stunned_seconds"] += max(min(t + dt, stun_end) - t, 0)
         t += dt
-        gain(f.darkness_regen * dt)
+        gain(f.darkness_regen * dt, regen=True)
         mana = min(mana + (f.mana_regen + leech) * dt, f.mana)
         if not stealth:                                     # cooldowns stand still in Stealth
             for v in f.vanish:
@@ -506,7 +510,7 @@ def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: li
             last = x.name
             continue
         hold = away and left is None and t > max(away[0], stun_end) - order.get("hold", 0)
-        if f.eclipse and "eclipse" not in switches and not hold and glory >= f.eclipse["glory"] and darkness >= 0.9 * f.max_darkness and mana >= f.eclipse["cost"] \
+        if f.eclipse and "eclipse" not in switches and not hold and glory >= f.eclipse["glory"] and darkness >= order.get("eclipse_darkness", 0) * f.max_darkness and mana >= f.eclipse["cost"] \
                 and len(shades) >= min(order["eclipse_shades"], f.shade_limit if shade_on else 0):
             mana -= f.eclipse["cost"]
             wait(f.eclipse["time"] + a["pause"])
@@ -569,8 +573,8 @@ def orders(f: Fighter) -> list[dict]:
     refills = [None] + [x.name for x in f.attacks if x.impales and any(y.engulfs for y in f.attacks)]
     stuns = any(x.stun for x in f.attacks)
     engulfers = [None] + [x.name for x in f.attacks if stuns and x.burst]
-    return [{"filler": a.name, "ambush": b.name, "refill": r, "threshold": h, "eclipse_shades": e, "stunned": n} for a, b, r, h, e, n in itertools.product(
-        f.attacks, melee, refills, (0.0, 0.4, 0.7, 1.0) if f.vanish else (1.0,), (0, f.shade_limit) if f.eclipse else (0,),
+    return [{"filler": a.name, "ambush": b.name, "refill": r, "threshold": h, "eclipse_shades": e, "eclipse_darkness": k, "stunned": n} for a, b, r, h, e, k, n in itertools.product(
+        f.attacks, melee, refills, (0.0, 0.4, 0.7, 1.0) if f.vanish else (1.0,), (0, f.shade_limit) if f.eclipse else (0,), (0, 0.9) if f.eclipse else (0,),
         engulfers) if r != a.name and not (n == a.name == b.name)]
 
 

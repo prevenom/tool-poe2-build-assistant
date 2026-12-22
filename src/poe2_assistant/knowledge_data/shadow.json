@@ -339,7 +339,8 @@
    "effect": "Costs 100 Glory. You gain 1 Glory per Darkness gained, none while Eclipse is active. While it lasts, every attack counts as used from Stealth and as spending your maximum Darkness, and your Shades do not expire.",
    "formula": "Drain: none for 3 s, then about 7.3 per second at gem level 20, growing by 100 % each second. With 30 Darkness it lasts about 5 to 6 s; more maximum Darkness makes it longer and stronger.",
    "conditions": [
-    "80 % less Darkness gained while active"
+    "80 % less Darkness gained while active; in two recorded fights the regeneration went on in full",
+    "Needs full Glory, not full Darkness (recorded: started at 25 to 30 %)"
    ],
    "fed_by": [
     "Darkness gained (100 needed at 100 % conversion)"

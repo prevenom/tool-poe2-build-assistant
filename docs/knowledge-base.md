@@ -56,7 +56,8 @@ Torture, Heavy Stun and mana, by the rules in the game's texts. It tries many si
   Every Hit explodes, those of the second dagger and of Shades included (counted, see below). Speed of the bar and length of the Stun are ranges from
   the recordings below, always for a map boss.
 - **A boss that leaves:** `if_the_boss_leaves` plays 30 seconds in which the boss cannot be Hit for 7 s once (as in the fifth recording), averaged over
-  many moments of leaving. It says what that costs and whether Eclipse should be kept for the return when the boss is about to leave. Assumed, not measured:
+  many moments of leaving. It says what that costs and whether Eclipse should be kept for the return when the boss is about to leave; that answer changes with the order of skills, so
+  gains below 5 % are called what they are. Assumed, not measured:
   Glory and the Stun bar stay as they are meanwhile, and a Heavy Stunned boss leaves only after the Stun.
 - **Differences below about 5 %** say nothing: the timing of Eclipse and Stealth moves the result by that much.
 - **Not covered:** Blade Vortex, Poison, Bleeding, Impale damage, Traps, skills that wait for an enemy Hit, movement, and that enemy
@@ -70,14 +71,14 @@ Torture, Heavy Stun and mana, by the rules in the game's texts. It tries many si
 **Shadow Assault without Ambush is measured** (three recordings, one boss with 196 readable Hits and one rare monster): a Final Strike deals about as much as
 one dash with one dagger, and each further Shade adds 0 to 20 % of a dash, not 100 %. How much damage the copy of an Ambush deals is still open.
 
-**Five ordinary boss fights** (all skills; 1.55, 1.78, 3.18, 2.50 and 3.58 million life), damage per second during Eclipse:
+**Six ordinary boss fights** (all skills; 1.55, 1.78, 3.18, 2.50, 3.58 and 2.02 million life), damage per second during Eclipse:
 
-| Phase | Fight 1 | Fight 2 | Fight 3 | Fight 4 | Fight 5 |
-|---|---|---|---|---|---|
-| 1 to 4 Shades, boss not stunned | - | 52,000 | - | - | - |
-| about 5 to 7 Shades, boss not stunned | 272,000 | - | 166,000 | 164,000 (2 to 7 Shades) | 300,000 and 146,000 |
-| boss Heavy Stunned, hardly any Darkness Remnants | - | 222,000 | - | - | - |
-| boss Heavy Stunned, many Darkness Remnants | 347,000 | - | 570,000 | 362,000 | 288,000 (fewer Remnants) |
+| Phase | Fight 1 | Fight 2 | Fight 3 | Fight 4 | Fight 5 | Fight 6 |
+|---|---|---|---|---|---|---|
+| 1 to 4 Shades, boss not stunned | - | 52,000 | - | - | - | - |
+| about 5 to 7 Shades, boss not stunned | 272,000 | - | 166,000 | 164,000 (2 to 7 Shades) | 300,000 and 146,000 | 219,000 |
+| boss Heavy Stunned, hardly any Darkness Remnants | - | 222,000 | - | - | - | - |
+| boss Heavy Stunned, many Darkness Remnants | 347,000 | - | 570,000 | 362,000 | 288,000 (fewer Remnants) | 604,000 (fewer Remnants) |
 
 An Engulfed target explodes when it is Immobilised (game text), and Blade of Night on a Heavy Stunned boss sets off explosion after explosion.
 Fight 4 proves it: with Dark Fortune every Remnant grants 5 Shadowcloak, and that counter stood still at 90 until the Stun and then rose to 755 in 4.3 s, which
@@ -85,18 +86,23 @@ is 133 Remnants. Once the fight had settled, one Blade of Night with 5 Shades le
 all Shades repeat the attack. The damage of a single copy or explosion cannot be told apart in the clips.
 
 In fight 5 the same counter showed only 38 Remnants in 4 s with 5 Shades, although the number of Hits and the damage were similar. Either fewer Shades were close
-enough to a boss that moves, or the counter only shows Remnants that were picked up. So it does not settle how many Shades reach the boss. That boss was also
+enough to a boss that moves, or the counter only shows Remnants that were picked up. So it does not settle how many Shades reach the boss. Fight 6 had the highest
+damage of all with half as many Remnants per second as fight 4, so the counter is no measure of damage. That boss was also
 out of reach for 7 s, and it took another 5 s until the next Eclipse: 12 of 29 s with hardly any damage.
+
+**Darkness during Eclipse** (Darkness bar of fights 5 and 6): Eclipse started at 25 to 30 % Darkness, so it needs only full Glory. In its first 3 seconds the bar rose
+evenly by 11 and 22 % per second, although the text says 80 % less Darkness gained. So the simulation lets regeneration go on in full and shortens only Darkness from
+Remnants and Impales. During the Heavy Stun the bar filled up again, and Eclipse went on until the boss died.
 
 What the same clips say about the Stun bar:
 
-| | Fight 1 | Fight 2 | Fight 3 | Fight 4 | Fight 5 |
-|---|---|---|---|---|---|
-| damage until the bar was full | 830,000 | 457,000 | 1,050,000 | 922,000 to 1,046,000 | 983,000 to 1,065,000 |
-| speed against PoB's number for a level 82 map boss | 2.8 times | 5.0 times | 2.2 times | 2.2 to 2.5 times | about 2.2 times |
-| length of the Heavy Stun | over 1.5 s (boss died) | 3 s | over 3.2 s (bar still at 78 %, boss died) | over 4.3 s (bar about half full, boss died) | about 5 s |
+| | Fight 1 | Fight 2 | Fight 3 | Fight 4 | Fight 5 | Fight 6 |
+|---|---|---|---|---|---|---|
+| damage until the bar was full | 830,000 | 457,000 | 1,050,000 | 922,000 to 1,046,000 | 983,000 to 1,065,000 | 949,000 to 1,118,000 |
+| speed against PoB's number for a level 82 map boss | 2.8 times | 5.0 times | 2.2 times | 2.2 to 2.5 times | about 2.2 times | 2.0 to 2.4 times |
+| length of the Heavy Stun | over 1.5 s (boss died) | 3 s | over 3.2 s (bar still at 78 %, boss died) | over 4.3 s (bar about half full, boss died) | about 5 s | over 1.8 s (boss died) |
 
-The levels of the five bosses are unknown, so part of the difference in speed can be their lower Stun threshold. For this build the simulation gives up to
+The levels of the six bosses are unknown, so part of the difference in speed can be their lower Stun threshold. For this build the simulation gives up to
 411,000 damage per second on the stunned boss in the best run (recorded: 222,000 to 570,000), and 115,000 in the careful one, where the Stun comes later
 and only half of the Shades are close enough to copy. It also says: Blade of Night is the better attack during a Heavy Stun, and holding Eclipse back until the bar is half full does not pay.
 

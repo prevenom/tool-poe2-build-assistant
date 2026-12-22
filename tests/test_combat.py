@@ -72,9 +72,18 @@ class Rules(unittest.TestCase):
         first = next(i for i, x in enumerate(log) if x["what"] == "Eclipse")
         self.assertEqual(log[first + 1]["damage"], 192)  # full Darkness bonus without spending any
         self.assertGreater(log[first + 2]["darkness"], 0)
-        # 30 Darkness + 6 per second gained: 3 s free, then 10, 20, ... per second
+        # Regeneration keeps it full, then the drain outgrows it: 3 s free, then 10, 20, ... per second
         self.assertTrue(4.9 < r["eclipse_seconds"] < 6, r["eclipse_seconds"])
         self.assertEqual(max(x["glory"] for x in log[first:]), 0)
+
+    def test_eclipse_needs_glory_only_and_does_not_slow_regeneration(self):
+        f = fighter([STAB], eclipse={"time": 1, "cost": 0, "glory": 30, "delay": 3, "drain": 10}, darkness_regen=10, max_darkness=300)
+        log = play(f, order("Stab"), 6)[1]
+        first = next(i for i, x in enumerate(log) if x["what"] == "Eclipse")
+        self.assertLess(log[first]["darkness"], 60)
+        later = log[first + 4]
+        self.assertAlmostEqual(later["darkness"] - log[first]["darkness"], 10 * (later["t"] - log[first]["t"]), delta=2)
+        self.assertEqual(play(f, order("Stab", eclipse_darkness=0.9), 6)[0]["eclipses"], 0)
 
     def test_glory_only_for_darkness_gained(self):
         f = fighter([STAB], eclipse={"time": 1, "cost": 0, "glory": 100, "delay": 3, "drain": 10}, darkness_regen=30)
