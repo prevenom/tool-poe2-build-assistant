@@ -141,7 +141,8 @@ def query(f: dict, ids: dict[str, list[str]], rarity: bool = False) -> tuple[dic
         filters["equipment_filters"] = {"filters": equipment}
     text = {"free": sum(free.values()), "minimum": shown, "not_in_link": list(dict.fromkeys(skipped)),
             **({"some_of": {"count": wanted, "by": by, "stats": [{"stat": x["stat"], "min": x["min"]} for x in some]}} if wanted else {})}
-    return {"status": {"option": "securable"}, "stats": stats, "filters": filters}, text
+    # "available" is the site's "Instant Buyout and In Person"
+    return {"status": {"option": "available"}, "stats": stats, "filters": filters}, text
 
 
 def url(league: str, q: dict) -> str:

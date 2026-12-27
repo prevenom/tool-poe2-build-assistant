@@ -483,7 +483,7 @@ function renderTradeLink() {
     (x.minimum.length ? `<div class="muted">${t("Must have")}</div>${rows(x.minimum)}` : "") +
     (x.some_of ? `<div class="muted" style="margin-top:10px">${esc(t(x.some_of.by === "damage" ? "At least {n} of these, for damage" : "At least {n} of these, for EHP", { n: x.some_of.count }))}</div>${rows(x.some_of.stats)}` : "") +
     (x.not_in_link.length ? `<div class="note">${esc(t("Not in the link, set it yourself: {list}", { list: x.not_in_link.join("; ") }))}</div>` : "") +
-    `<div class="note">${t("Only items with instant buyout. Life and energy shield: 60 % of the worn item, so that something is found. Everything can be changed on the trade site.")}</div>` +
+    `<div class="note">${t("Instant buyout and in person. Life and energy shield: 60 % of the worn item, so that something is found. Everything can be changed on the trade site.")}</div>` +
     (l.rarity ? `<label class="line" style="margin-top:10px"><input type="checkbox" id="tfRarity"${S.tfRarity ? " checked" : ""}> ${t("With item rarity")}</label>` : "") +
     `<div class="line" style="margin-top:10px"><a class="btn primary small" id="tfOpen" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${t("Search on the trade site")}</a></div>`;
   if (l.rarity) $("tfRarity").onchange = (e) => { S.tfRarity = e.target.checked; renderTradeLink(); };

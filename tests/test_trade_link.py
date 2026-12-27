@@ -40,6 +40,7 @@ class Query(unittest.TestCase):
         self.assertEqual((some["type"], some["value"]), ("count", {"min": 2}))
         self.assertEqual([(x["id"], x["value"]["min"]) for x in some["filters"]],
                          [("explicit.phys", 18), ("explicit.level", 2), ("explicit.speed", 12)])
+        self.assertEqual(q["status"], {"option": "available"})
         self.assertEqual(text["not_in_link"], ["Something new #"])
         self.assertEqual(q["filters"]["type_filters"]["filters"]["category"]["option"], "armour.gloves")
         self.assertEqual(q["filters"]["req_filters"]["filters"]["str"], {"max": 65})
