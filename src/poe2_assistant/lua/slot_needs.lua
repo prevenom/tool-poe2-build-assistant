@@ -78,8 +78,12 @@ for _, slotName in ipairs(SLOTS) do
 					lines[#lines + 1] = { text = text, kind = kind }
 				end
 			end
+			local baseNeeds, req = {}, item.base and item.base.req or {}
+			for _, a in ipairs({ "str", "dex", "int" }) do
+				if (req[a] or 0) > 0 then baseNeeds[#baseNeeds + 1] = a end
+			end
 			result.slots[#result.slots + 1] = { slot = slotName, item = C.itemSummary(item), itemClass = item.base and item.base.type,
-				tradeCategory = tradeHelpers.getTradeCategory(slotName, item), lines = lines, without = view(o), leechOnlyHere = leechOnlyHere(slotName, item, base),
+				tradeCategory = tradeHelpers.getTradeCategory(slotName, item), baseNeeds = baseNeeds, lines = lines, without = view(o), leechOnlyHere = leechOnlyHere(slotName, item, base),
 				attributeSwap = C.attributeSwap(calc, { repSlotName = slotName, mainSocketGroup = mainIdx }, o) }
 		else
 			result.slots[#result.slots + 1] = { slot = slotName, item = C.itemSummary(item), error = tostring(o) }

@@ -176,6 +176,7 @@ const TRANSLATIONS = {
     "Not in the link, set it yourself: {list}": "Nicht im Link, bitte selbst einstellen: {list}", "No link for this slot.": "Für diesen Slot gibt es keinen Link.",
     "The league is not known yet. Press Reload to import the character from the game.": "Die Liga ist noch nicht bekannt. Mit „Neu laden“ den Charakter aus dem Spiel holen.",
     "Instant buyout and in person. Life and energy shield: 60 % of the worn item, so that something is found. Everything can be changed on the trade site.": "Sofortkauf und persönlicher Handel. Leben und Energieschild: 60 % des getragenen Items, damit die Suche etwas findet. Auf der Trade-Seite lässt sich alles ändern.",
+    "Attribute limits as on the worn base: {list}. The trade site may hide items that do not need these attributes; delete the limits there to see them.": "Attribut-Grenzen wie bei der getragenen Basis: {list}. Die Trade-Seite blendet Items ohne diese Anforderungen womöglich aus; lösch die Grenzen dort, um sie zu sehen.",
     "Trade filter": "Trade-Filter", "Values for your own search on the trade site. The tool does not search there.": "Werte für deine eigene Suche auf der Trade-Seite. Das Tool sucht dort nicht selbst.",
     "Search basics": "Grundlagen der Suche", "Item class": "Item-Klasse", "Max. level requirement": "Max. Stufenanforderung", "Max. requirements": "Max. Anforderungen",
     "Requirements": "Anforderungen", "level": "Stufe", "Minimum values": "Mindestwerte", "Keep from the worn item": "Vom getragenen Item behalten",

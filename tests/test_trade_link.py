@@ -24,7 +24,7 @@ def row(stat, best, gain, affix):
 
 
 def gloves(**more):
-    return {"trade_category": "armour.gloves", "can_have_rarity": True,
+    return {"trade_category": "armour.gloves", "can_have_rarity": True, "base_needs": ["dex", "int"],
             "requirements": {"max_level": 85, "max_strength": 65, "max_dexterity": 103, "max_intelligence": 108},
             "minimum_values": [{"stat": "+#% total to Fire Resistance", "min": 35, "missing_today": 3}],
             "keep_from_worn_item": [{"stat": "+# total maximum Life", "min": 141}],
@@ -43,7 +43,12 @@ class Query(unittest.TestCase):
         self.assertEqual(q["status"], {"option": "available"})
         self.assertEqual(text["not_in_link"], ["Something new #"])
         self.assertEqual(q["filters"]["type_filters"]["filters"]["category"]["option"], "armour.gloves")
-        self.assertEqual(q["filters"]["req_filters"]["filters"]["str"], {"max": 65})
+        # Strength is not limited: the worn base does not need it, and the site may hide items without that requirement
+        self.assertEqual(q["filters"]["req_filters"]["filters"], {"lvl": {"max": 85}, "dex": {"max": 103}, "int": {"max": 108}})
+
+    def test_no_attribute_limits_on_a_ring(self):
+        q = trade_link.query(gloves(trade_category="accessory.ring", base_needs=[]), IDS)[0]
+        self.assertEqual(q["filters"]["req_filters"]["filters"], {"lvl": {"max": 85}})
 
     def test_a_gap_from_before_is_no_condition(self):
         f = gloves(minimum_values=[{"stat": "+#% total to Fire Resistance", "min": 3, "missing_today": 3}], keep_from_worn_item=[])

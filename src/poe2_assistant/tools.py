@@ -740,6 +740,7 @@ def condense_trade_filter(needs: dict, craft: tuple[dict, dict] | None, level: i
         "slot": s["slot"],
         "item_class": s.get("itemClass"),
         "trade_category": s.get("tradeCategory"),
+        "base_needs": s.get("baseNeeds") or [],  # attributes the worn base requires
         "can_have_rarity": any(trade_stat(line) == trade_link.RARITY for g in ((craft or [{}])[0].get("groups") or [])
                                for tier in g["tiers"] for line in tier["lines"]),
         "worn_item": item.get("name") or item.get("base"),
@@ -1634,7 +1635,7 @@ class Toolbox:
                     for x in out.get(k) or []:
                         for y in ("best", "gain", "affix"):
                             x.pop(y, None)
-                return json.dumps({k: v for k, v in out.items() if k not in ("trade_category", "can_have_rarity")}, ensure_ascii=False)
+                return json.dumps({k: v for k, v in out.items() if k not in ("trade_category", "base_needs", "can_have_rarity")}, ensure_ascii=False)
             if name == "slot_minimums":
                 r = pob.slot_needs(self.pob_path, self.build_xml, str(args.get("slot") or ""), config=self.config)
                 return json.dumps(condense_slot_needs(r, is_endgame(self.overview())), ensure_ascii=False)

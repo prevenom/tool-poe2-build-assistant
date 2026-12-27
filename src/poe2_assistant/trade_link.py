@@ -134,12 +134,15 @@ def query(f: dict, ids: dict[str, list[str]], rarity: bool = False) -> tuple[dic
         stats.append({"type": "count", "value": {"min": wanted},
                       "filters": [{"id": i, "value": {"min": x["min"]}} for x in some for i in x["ids"]]})
     r = f["requirements"]
+    # A limit on an attribute seems to hide every item that does not require this attribute at all: rings and belts were
+    # never found with one. So only the attributes the worn base requires are limited
+    limits = {a: r[k] for a, k in (("str", "max_strength"), ("dex", "max_dexterity"), ("int", "max_intelligence"))
+              if a in f.get("base_needs", [])}
     filters = {"type_filters": {"filters": {"category": {"option": category}}},
-               "req_filters": {"filters": {"lvl": {"max": r["max_level"]}, "str": {"max": r["max_strength"]},
-                                           "dex": {"max": r["max_dexterity"]}, "int": {"max": r["max_intelligence"]}}}}
+               "req_filters": {"filters": {"lvl": {"max": r["max_level"]}, **{a: {"max": v} for a, v in limits.items()}}}}
     if equipment:
         filters["equipment_filters"] = {"filters": equipment}
-    text = {"free": sum(free.values()), "minimum": shown, "not_in_link": list(dict.fromkeys(skipped)),
+    text = {"free": sum(free.values()), "attribute_limits": limits, "minimum": shown, "not_in_link": list(dict.fromkeys(skipped)),
             **({"some_of": {"count": wanted, "by": by, "stats": [{"stat": x["stat"], "min": x["min"]} for x in some]}} if wanted else {})}
     # "available" is the site's "Instant Buyout and In Person"
     return {"status": {"option": "available"}, "stats": stats, "filters": filters}, text

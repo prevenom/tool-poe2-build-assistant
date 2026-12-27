@@ -484,6 +484,7 @@ function renderTradeLink() {
     (x.some_of ? `<div class="muted" style="margin-top:10px">${esc(t(x.some_of.by === "damage" ? "At least {n} of these, for damage" : "At least {n} of these, for EHP", { n: x.some_of.count }))}</div>${rows(x.some_of.stats)}` : "") +
     (x.not_in_link.length ? `<div class="note">${esc(t("Not in the link, set it yourself: {list}", { list: x.not_in_link.join("; ") }))}</div>` : "") +
     `<div class="note">${t("Instant buyout and in person. Life and energy shield: 60 % of the worn item, so that something is found. Everything can be changed on the trade site.")}</div>` +
+    (Object.keys(x.attribute_limits).length ? `<div class="note">${esc(t("Attribute limits as on the worn base: {list}. The trade site may hide items that do not need these attributes; delete the limits there to see them.", { list: Object.entries(x.attribute_limits).map(([a, v]) => `${a[0].toUpperCase() + a.slice(1)} ≤ ${v}`).join(", ") }))}</div>` : "") +
     (l.rarity ? `<label class="line" style="margin-top:10px"><input type="checkbox" id="tfRarity"${S.tfRarity ? " checked" : ""}> ${t("With item rarity")}</label>` : "") +
     `<div class="line" style="margin-top:10px"><a class="btn primary small" id="tfOpen" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${t("Search on the trade site")}</a></div>`;
   if (l.rarity) $("tfRarity").onchange = (e) => { S.tfRarity = e.target.checked; renderTradeLink(); };
