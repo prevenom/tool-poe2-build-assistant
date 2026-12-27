@@ -41,6 +41,7 @@ def run_import(pob_path: str, poe_character: str, realm: str, build_path: str) -
                 os.unlink(p)
         os.rmdir(tmp)
     return {"character": r.get("name"), "level": r.get("level"), "class": r.get("class"),
+            "skipped": [f"{x['name']} ({x.get('place') or '?'})" for x in r.get("skipped") or []],  # items PoB left out
             "league": json.loads(body)["character"].get("league")}
 
 
