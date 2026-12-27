@@ -158,7 +158,7 @@ def engines(f: Facts) -> list[dict]:
     vortex = next((s for s in f.skills if s["name"] == "Blade Vortex"), None)
     extractor = vortex or next(iter(f.extractors), None)
     supply = f.darkness_regen > 0 or any("Conceal" in s["supports"] for s in f.skills) or (any(s["engulfs"] for s in f.skills) and f.appliers)
-    necrotic = [n for n in ("Lethal Venom",) if n in f.nodes] + [n for n in ("Viper's Bite", "Cobra Lash") if n in f.names]
+    necrotic = [n for n in ("Lethal Venom",) if n in f.nodes] + [n for n in ("Viper's Bite",) if n in f.names]
     melee = [s["name"] for s in f.ambushers if s["melee"]]
     need = {
         "blades": [("a skill that applies Impales", _join(s["name"] for s in f.appliers)),
@@ -270,8 +270,8 @@ def contradictions(f: Facts) -> list[dict]:
             if "Eclipse" in f.names:
                 add("eclipse", "Dark Torture and Eclipse", "during Eclipse every attack already counts as from Stealth", "choose one of the two")
         if "Chain Reaction" in s["supports"]:
-            add("traps", f"Chain Reaction on {s['name']}", "25 % less damage, and the bonus per earlier Trap only makes up for it from about 7 Traps on",
-                "replace it, unless you place 7 or more Traps")
+            add("traps", f"Chain Reaction on {s['name']}", "25 % less damage, and the bonus per earlier Trap only makes up for it at about 7 Traps, the default limit",
+                "replace it, unless you always place more than 7 Traps")
     if "Lethal Venom" in f.nodes:
         extra = [x["source"] for x in f.lines if re.search(r"\+\d+ of your Poisons", x["text"]) and "Building Toxins" not in x["source"]]
         if extra:
@@ -281,9 +281,9 @@ def contradictions(f: Facts) -> list[dict]:
         if longer:
             add("lethal_venom", f"Longer Poison ({_join(longer)}) with Lethal Venom", "the chance for a Necrotic Poison comes when the normal one runs out: longer means fewer",
                 "prefer Poison magnitude, or shorter duration", longer[0])
-        turn = [n for n in ("Viper's Bite", "Cobra Lash") if n in f.names]
+        turn = [n for n in ("Viper's Bite",) if n in f.names]
         if turn:
-            add("lethal_venom", f"{_join(turn)} with Lethal Venom", "they turn the normal Poison into a Necrotic one before it runs out, so Lethal Venom does not roll",
+            add("lethal_venom", f"{_join(turn)} with Lethal Venom", "it turns the normal Poison into a Necrotic one before it runs out, so Lethal Venom does not roll",
                 "choose one of the two ways")
         if not f.poisoners:
             add("lethal_venom", "Lethal Venom without Poison", "nothing in the build Poisons", "add Viper Strike, or choose another ascendancy passive")

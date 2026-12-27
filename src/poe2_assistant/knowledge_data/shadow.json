@@ -1,7 +1,7 @@
 {
  "class": "Shadow",
- "game_version": "1.0",
- "checked_on": "2026-12-21",
+ "game_version": "1.0.1",
+ "checked_on": "2026-12-27",
  "statuses": {
   "documented": "follows from game data or the game's own text",
   "tested": "measured in game",
@@ -38,19 +38,22 @@
   "const:MaximumDarknessPerSecondFromImpale": "0f8eb4b72b6e",
   "const:PoisonHitDamagePercentPerMinute": "15197cf7214b",
   "const:PoisonImpaleAoEDamagePercentage": "44896b093657",
+  "const:ReapersTouchDuration": "e629fa6598d7",
   "const:SpectralImpaleAoEDamagePercentage": "b4af4e0d4039",
   "const:StealthBlindedMonsterDetectionRadius": "e629fa6598d7",
   "const:StealthMonsterDetectionRadius": "811786ad1ae7",
   "const:StealthUniqueMonsterDetectionRadius": "2abaca4911e6",
+  "const:TrapBaseLimit": "7902699be42c",
+  "gem:Acidic Concoction": "b23d1f7d1065",
   "gem:Assassin's Mark": "005f9a426e9a",
-  "gem:Blade Vortex": "2e7a6ce2d559",
+  "gem:Blade Vortex": "45d6e59426df",
   "gem:Blade of Night": "f8c9c18adc75",
   "gem:Bloodstalker": "1554c1937768",
   "gem:Chain Reaction": "c6f6ec2f9eca",
-  "gem:Cobra Lash": "ff968d9f4bd9",
+  "gem:Cobra Lash": "bd3c02e5aa27",
   "gem:Conceal": "eb3a03f89f28",
   "gem:Dark Torture": "52e7501f3d68",
-  "gem:Detonate": "e4d0c7005f56",
+  "gem:Detonate": "3a9ea9a9c5b7",
   "gem:Eclipse": "e519d3215f41",
   "gem:Ethereal Knives": "ecc7f752d420",
   "gem:Excision": "8eddbe09be30",
@@ -58,9 +61,11 @@
   "gem:Impale": "3cbfa8ae304f",
   "gem:Into The Shadows": "27923d9d647c",
   "gem:Jagged Edge": "2e2e56e3c870",
+  "gem:Multitrap": "b3fe9e415fed",
   "gem:Null Trap": "e87e9603efbd",
+  "gem:Pestilent Volley": "3c0f443475fa",
   "gem:Shadow Assault": "7415c7841302",
-  "gem:Shadow Extraction": "284fb146a302",
+  "gem:Shadow Extraction": "c163410f2713",
   "gem:Shroud": "e33fd95f2879",
   "gem:Viper Strike": "f3125f227e4c",
   "gem:Viper's Bite": "390b7baaca38",
@@ -72,7 +77,7 @@
   "node:Devastating Devices": "e10d4c2a480e",
   "node:Dissimulation": "21a451ebafda",
   "node:Eldritch Battery": "4d88c00388b9",
-  "node:Expert Planning": "42154852e150",
+  "node:Expert Planning": "59d71a581fce",
   "node:From the Shadows": "6ff52d10b9c5",
   "node:Into the Shadows": "e524de0ee833",
   "node:Lasting Anguish": "8ed5544b7380",
@@ -97,7 +102,7 @@
   "unique:Nightwalker": "344402839918",
   "unique:Sorrowshroud": "9872677872dc",
   "unique:Viper's Pledge": "8bfab65bfc8e",
-  "unique:Winter's Bite": "889f1ca28739"
+  "unique:Winter's Bite": "a6f7ec761bcb"
  },
  "entries": [
   {
@@ -491,7 +496,7 @@
     "Cinquedea base (+1)",
     "Shuriken, Lasting Anguish (25 % each)",
     "small passives (15 % each)",
-    "coins (12 to 25 %)"
+    "coins (12 to 25 %; Maligaro's Perfection 40 to 50 %)"
    ],
    "feeds": [
     "Blade Vortex",
@@ -570,11 +575,12 @@
     "klingenwirbel"
    ],
    "effect": "Channel to turn Impales on targets within 6 m into blades that orbit you and keep Hitting after you stop.",
-   "formula": "Each blade deals 21 % of weapon damage, turns 540 degrees per second (about 1.5 Hits per second on a target) and lasts 8 Hits on a boss. One blade per attack time at 100 % more attack speed. x2 with one extra Impale per blade, x3 with two.",
+   "formula": "Each blade deals 21 % of weapon damage, turns 540 degrees per second (about 1.5 Hits per second on a target) and lasts 9 Hits on a boss. One blade per attack time at 100 % more attack speed. x2 with one extra Impale per blade, x3 with two.",
    "conditions": [
     "Needs another skill that Impales",
     "Blades never Impale or extract",
-    "50 blades at most"
+    "50 blades at most",
+    "35 % less movement speed while channelling (70 % before 1.0.1)"
    ],
    "fed_by": [
     "Whirling Blades or Ethereal Knives",
@@ -659,8 +665,8 @@
    "conflicts": [
     "Projectile-only setups"
    ],
-   "pob": "no",
-   "pob_note": "PoB does not add the shards.",
+   "pob": "part",
+   "pob_note": "PoB adds the shards only after you enter their number under Configuration (# of Jagged Edge Shards); without it they count as 0.",
    "status": "documented",
    "open_questions": [],
    "sources": [
@@ -719,11 +725,11 @@
    "effect": "Poison without a stack limit: every one deals damage at the same time. It cannot be Spread.",
    "formula": "Total = sum of all Necrotic Poisons on the target, on top of the normal Poison.",
    "conditions": [
-    "Only one from gas clouds at a time"
+    "Only one from gas clouds at a time",
+    "Since 1.0.1 Cobra Lash no longer makes Poison Necrotic: after Hitting a Poisoned target it Chains 6 times and Spreads that target's normal Poison. It does not Poison by itself"
    ],
    "fed_by": [
     "Viper's Bite (turns all normal Poisons and refreshes them)",
-    "Cobra Lash",
     "Lethal Venom",
     "Pestilent Volley, Acidic Concoction, Plague Bearer"
    ],
@@ -734,7 +740,7 @@
    ],
    "conflicts": [],
    "pob": "part",
-   "pob_note": "PoB treats it as normal Poison with the normal limit, so stacked Necrotic Poison is missing.",
+   "pob_note": "PoB (0.28) stacks Necrotic Poison without a limit for skills that always inflict it. What Lethal Venom, or Viper's Bite turning Poisons that are already on the target, adds is missing.",
    "status": "documented",
    "open_questions": [],
    "sources": [
@@ -744,6 +750,8 @@
    "anchors": [
     "gem:Viper's Bite",
     "gem:Cobra Lash",
+    "gem:Pestilent Volley",
+    "gem:Acidic Concoction",
     "node:Necrosectomy"
    ]
   },
@@ -769,7 +777,7 @@
    "conflicts": [
     "'+1 Poison at the same time' (Stacking Toxins, Building Toxins): you cannot apply a second normal Poison, so the extra Poison is lost. Stacking Toxins then only leaves its 20 % reduced magnitude; Building Toxins' 20 % reduced duration even helps Lethal Venom",
     "Longer Poison duration",
-    "Viper's Bite or Cobra Lash turn the Poison before it runs out, so it does not roll: choose one way"
+    "Viper's Bite turns the Poison before it runs out, so it does not roll: choose one way"
    ],
    "pob": "no",
    "pob_note": "PoB does not understand the 50 % and limit lines.",
@@ -1118,9 +1126,10 @@
     "detonate",
     "detonator"
    ],
-   "effect": "Traps are Hazards with cooldown uses. They wait while you are in Stealth and go off in order when it breaks; entering Stealth gives one use back. Limit 5.",
-   "formula": "Detonate from Stealth: every detonation counts as Ambushing and gains the Darkness bonus. Chain Reaction: 25 % less, then 10 % more per earlier Trap. Over a whole chain it only pays from about 7 Traps on; with the default limit of 5 it LOSES about 8 to 10 % in total.",
+   "effect": "Traps are Hazards with cooldown uses. They wait while you are in Stealth and go off in order when it breaks; entering Stealth gives one use back. Limit 7 (5 before 1.0.1).",
+   "formula": "Detonate triggers only Traps within 5.5 m. From Stealth every detonation counts as Ambushing, and Detonate spends your Darkness to give the Traps its bonus. Chain Reaction: 25 % less, then 10 % more per earlier Trap: about 8 to 10 % LESS in total with 5 Traps, about even with the full default limit of 7, a gain only with more. Multitrap: 2 more Traps, 20 % less damage each, 1 cooldown use less.",
    "conditions": [
+    "Several Traps thrown at once cost one cooldown use together (patch notes 1.0.1)",
     "Trap damage does not come from your dagger in every case: read the skill's own damage",
     "Order matters for Prospero's Pact, Devastating Devices, Careful Planning"
    ],
@@ -1145,11 +1154,14 @@
    ],
    "sources": [
     "game data (via Path of Building)",
-    "poe2db.tw keyword pop-up Trap"
+    "poe2db.tw keyword pop-up Trap",
+    "patch notes 1.0.1 (read as a copy on patchbot.io)"
    ],
    "anchors": [
     "gem:Detonate",
     "gem:Chain Reaction",
+    "gem:Multitrap",
+    "const:TrapBaseLimit",
     "node:Prospero's Pact",
     "node:Devastating Devices",
     "node:Expert Planning"
@@ -1198,7 +1210,7 @@
     "culling"
    ],
    "effect": "Assassin: 15 % more damage against Rare and Unique enemies, and stacks from Rare or Unique kills that instantly Cull Normal and Magic enemies.",
-   "formula": "1 stack per Power (Rare 5, Unique 20), up to 100, lost after 10 s without gaining.",
+   "formula": "1 stack per Power (Rare 5, Unique 20), up to 100, lost after 15 s without gaining.",
    "conditions": [
     "The 15 % is the only part that helps on a boss"
    ],
@@ -1218,7 +1230,8 @@
    ],
    "anchors": [
     "node:Reaper's Touch",
-    "node:Soul Collector"
+    "node:Soul Collector",
+    "const:ReapersTouchDuration"
    ]
   },
   {
@@ -1402,7 +1415,7 @@
     "einzigartig",
     "unikate"
    ],
-   "effect": "Atsak's Sight: Ambushing Hits always Poison. Belmund's Bane: Hits Impale 5 times, one more Chain. Sorrowshroud: Shades last forever and, without a helmet, cannot be damaged. Fidelio: Stealth and a Shade when a Mark activates. Viper's Pledge: Ambush Corrupted Blood, 50 % Bleeding, dagger projectiles Chain from Bleeding targets. Winter's Bite: Impales with cold damage on Frozen targets. Nightwalker: Shadowstep leaves Shades. Dreadfist: critical hits Impale. Zerphi's Serape: Tailwind on Stealth.",
+   "effect": "Atsak's Sight: Ambushing Hits always Poison. Belmund's Bane: Hits Impale 5 times, one more Chain. Sorrowshroud: Shades last forever and, without a helmet, cannot be damaged. Fidelio: Stealth and a Shade when a Mark activates. Viper's Pledge: Ambush Corrupted Blood, 50 % Bleeding, dagger projectiles Chain from Bleeding targets. Winter's Bite: Hits Impale Frozen targets 5 times, with cold damage; its Opening Blow Freezes each enemy only once. Nightwalker: Shadowstep leaves Shades. Dreadfist: critical hits Impale. Zerphi's Serape: Tailwind on Stealth.",
    "formula": "",
    "conditions": [
     "Sorrowshroud's protection and Fidelio or Atsak's Sight exclude each other: it needs an empty helmet slot",
