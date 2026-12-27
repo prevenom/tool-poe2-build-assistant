@@ -35,6 +35,10 @@ local function critCondition(node)
 	end
 end
 
+-- Mana per second that is missing while attacking (cost minus regeneration and leech, like mana_balance in
+-- tools.py); positive = the skill runs out of mana
+local function gap(m) return (m.ManaPerSecondCost or 0) - (m.ManaRegenRecovery or 0) - (m.ManaLeechGainRate or 0) end
+
 local function measureOnce(opts)
 	local o = calc(opts)
 	local m = { dps = C.dps(o) }
@@ -109,7 +113,7 @@ local function conditions(node)
 	elseif crit and C.setByAssistant.conditionCritRecently then
 		add({ kind = crit == "noCrit" and "critNever" or "critAlways" })
 	end
-	local manaGap = (base.ManaPerSecondCost or 0) - (base.ManaRegenRecovery or 0)
+	local manaGap = gap(base)
 	for _, line in ipairs(node.sd or {}) do
 		local l = line:lower()
 		if l:find("full life", 1, true) and not l:find("not on full life", 1, true) and input.conditionFullLife then
@@ -148,6 +152,7 @@ end
 -- Lists skip passives PoB reads nothing of; asked for by name, they count too (the simulated fight may rate them)
 local function isCandidate(node, unread)
 	return not node.alloc and (unread or node.modKey ~= "") and not granted[node.id] and not node.ascendancyName
+		and not C.isQuestNode(node)  -- quest rewards cost no point and cannot be chosen
 		and not node.isAttribute and node.path and node.pathDist and node.pathDist < 1000
 		and (node.type == "Normal" or node.type == "Notable" or node.type == "Keystone")
 end
@@ -306,8 +311,6 @@ elseif mode == "respec" then
 		end
 		return hit, unparsed
 	end
-	-- Mana per second that is missing (cost minus regeneration); positive = the skill runs out of mana
-	local function gap(m) return (m.ManaPerSecondCost or 0) - (m.ManaRegenRecovery or 0) end
 	local baseGap = gap(base)
 	local function removable(node)
 		return node.alloc and not granted[node.id] and not node.ascendancyName and not node.isFreeAllocate
@@ -385,12 +388,13 @@ elseif mode == "respec" then
 
 	-- 3. Respec: prune k points of the cheapest nodes or branches that PoB calculates, then fill the freed
 	-- points greedily with the target that adds the most per point on top of what is chosen so far.
-	-- Tried for several k; the best result wins. With a negative mana balance every result must keep the
-	-- missing mana per second within 1 of today's.
+	-- Tried for several k; the best result wins. The mana balance may not end up below zero, or, if it already is,
+	-- by more than 1 per second worse than today's.
 	local manaShort = baseGap > 0
+	local maxGapWorse = math.max(-baseGap, 0) + 1
 	local units = {}
 	for _, v in ipairs(values) do
-		if not v.notCalculatedByPoB and loss(v) / v.points < 1.0 and not (manaShort and v.manaGapChangeIfRemoved > 1) then
+		if not v.notCalculatedByPoB and loss(v) / v.points < 1.0 and v.manaGapChangeIfRemoved <= maxGapWorse then
 			local ok = true
 			for _, id in ipairs(v.removes) do
 				local n = build.spec.nodes[id]
@@ -429,6 +433,7 @@ elseif mode == "respec" then
 	end
 	local ref = baseFor(mixAll)
 	local refGap = gap(ref)
+	local function manaOk(o) return gap(o) <= math.max(refGap, 0) + 1 end
 	-- Score: weighted logarithms of the damage and EHP ratios (stable for large changes; 1:1 by default)
 	local function score(o)
 		local d = C.dps(o) / math.max(ref.dps, 1e-9)
@@ -492,7 +497,7 @@ elseif mode == "respec" then
 							for n in pairs(set) do if not n.alloc then ta[n] = true end end
 							local o = run(tr, ta)
 							local gain = (score(o) - score(current)) / cost
-							if gain > 0 and (not pickGain or gain > pickGain) and (not manaShort or gap(o) <= refGap + 1) and ehpOk(o)
+							if gain > 0 and (not pickGain or gain > pickGain) and manaOk(o) and ehpOk(o)
 								and connected(tr, ta) then
 								pick, pickSet, pickCost, pickO, pickGain = t, { removed = tr, added = ta }, cost, o, gain
 							end
@@ -508,7 +513,7 @@ elseif mode == "respec" then
 			for _, c in ipairs(chosen) do cnames[#cnames + 1] = c.name end
 			tried[#tried + 1] = { k = k, freed = freed, pruned = names, added = cnames, left = free,
 				total = round(score(current)), connected = connected(removed, added), manaGap = round(gap(current)) }
-			if #chosen > 0 and connected(removed, added) and (not manaShort or gap(current) <= refGap + 1) and ehpOk(current) then
+			if #chosen > 0 and connected(removed, added) and manaOk(current) and ehpOk(current) then
 				local total = score(current)
 				if total > 0 and (not best or total > best.total) then
 					best = { total = total, k = k, removeNames = names, add = chosen, o = current, free = free, removed = removed }

@@ -807,13 +807,16 @@ def condense_respec(r: dict) -> dict:
         "respec_suggestion": {k: ([{"name": a["name"], "points": a["points"],
                                     **({"conditions": _conditions(a)} if a.get("conditions") else {})} for a in v]
                                   if k == "add" else v)
-                              for k, v in (r.get("respec") or {}).items() if k != "tried"},
+                              for k, v in (r.get("respec") or {}).items() if k != "tried"}
+        if (r.get("respec") or {}).get("add") else
+        "None: no point can be moved for a gain without costing noticeable damage, EHP or mana. Say so; do not make up a respec.",
         "mana_balance_per_second": r.get("manaBalance"),
         "note": "Nodes in not_calculated_by_pob show 0 % because PoB does not model their mechanic (Ambush, Darkness, "
                 "Stealth, Shades, Jagged Edge shards, High Alert, Impale). They are often the core of a build: never recommend "
                 "removing them for being worthless. Values already assume 'Crit Recently' where the build crits often "
                 "(see assistant_assumption in build_overview), so 'no Critical Hit recently' bonuses count as 0. The respec keeps the tree connected; quest reward nodes are not counted as points. "
-                "With a negative mana balance it does not remove nodes that would make the balance worse by more than 1 per second.",
+                "The mana balance counts regeneration and leech against the cost of the main skill, so it only holds while hitting. The respec never "
+                "pushes it below zero, or, if it already is, makes it worse by more than 1 per second.",
     }
 
 
@@ -968,6 +971,12 @@ def condense_comparison(r: dict) -> dict:
         out["best_slot"] = (f"{best['slot']}: {best.get('main_skill_damage_summary')}. Recommend this slot; "
                             "the other options are worse.")
     return out
+
+
+def missing_arguments(name: str, args: dict) -> list[str]:
+    """Required arguments of a tool that the model left out or sent empty."""
+    tool = next((t["function"] for t in TOOLS if t["function"]["name"] == name), {})
+    return [a for a in tool.get("parameters", {}).get("required", []) if args.get(a) is None or not str(args[a]).strip()]
 
 
 def condition_text(c: dict) -> str:
@@ -1518,6 +1527,8 @@ class Toolbox:
             return []
 
     def run(self, name: str, args: dict) -> str:
+        if absent := missing_arguments(name, args):
+            return json.dumps({"error": f"{name} needs {', '.join(absent)}: call it again with it."})
         try:
             if name == "build_overview":
                 return json.dumps(self.overview(), ensure_ascii=False)

@@ -323,6 +323,19 @@ class CondensePassives(unittest.TestCase):
         self.assertIn("-23.6 to -7 %", out["summary"])
         self.assertEqual(out["path_of_building_only"], "DPS +0.0 %")
 
+    def test_missing_arguments(self):
+        from poe2_assistant.tools import missing_arguments
+        self.assertEqual(missing_arguments("evaluate_passive", {}), ["name"])
+        self.assertEqual(missing_arguments("evaluate_passive", {"name": " "}), ["name"])
+        self.assertEqual(missing_arguments("evaluate_passive", {"name": "Siphon"}), [])
+        self.assertEqual(missing_arguments("passive_respec", {}), [])
+
+    def test_no_respec_found(self):
+        from poe2_assistant.tools import condense_respec
+        self.assertTrue(condense_respec({"respec": {"add": [], "remove": []}})["respec_suggestion"].startswith("None"))
+        plan = {"add": [{"name": "Siphon", "points": 1}], "remove": ["Mana Leech"], "tried": []}
+        self.assertEqual(condense_respec({"respec": plan})["respec_suggestion"], {"add": plan["add"], "remove": ["Mana Leech"]})
+
     def test_mana_balance(self):
         from poe2_assistant.tools import mana_balance
         now = {"cost": 116, "regen": 59, "leech": 39, "pool": 720}
