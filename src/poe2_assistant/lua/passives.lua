@@ -1,8 +1,9 @@
 -- Passive points: what would allocating (or removing) passives change?
 -- Arguments:
 --   1 = path to the build XML
---   2 = mode: "suggest" (best reachable nodes) or "node" (one node by name)
---   3 = for "suggest": maximum number of points per path; for "node": the node's name
+--   2 = mode: "suggest" (best reachable nodes), "node" (one node by name), "power" (heat map), "respec",
+--       "anoint" (every notable an amulet can allocate) or "sockets" (free jewel sockets with a good jewel in them)
+--   3 = for "suggest" and "sockets": maximum number of points per path; for "node": the node's name
 --   4 = for "suggest": how many nodes to return per ranking
 local C = dofile(POBTOOL_DIR .. "/common.lua")
 C.loadBuild(POBTOOL_ARGS[1])
@@ -101,7 +102,8 @@ end
 -- Conditions PoB counts as always met (or never): returned with the value so nobody plans with it blindly.
 -- Kinds: critPart (weighted by how often it holds), critNever / critAlways (the assistant switched
 -- "Crit Recently" on), fullLife (configuration says always on Full Life), manaShort (damage taken from mana
--- with a negative mana balance), rareUnique (only against rare and unique enemies)
+-- with a negative mana balance), rareUnique (only against rare and unique enemies),
+-- notHit (PoB assumes you were not Hit in the last 4 seconds)
 local function conditions(node)
 	local out, seen, input = {}, {}, build.configTab.input
 	local function add(c) if not seen[c.kind] then seen[c.kind] = true; out[#out + 1] = c end end
@@ -123,6 +125,7 @@ local function conditions(node)
 			add({ kind = "manaShort", manaMissingPerSecond = round(manaGap) })
 		end
 		if l:find("rare", 1, true) and l:find("unique", 1, true) then add({ kind = "rareUnique" }) end
+		if l:find("haven't been hit recently", 1, true) and not input.conditionBeenHitRecently then add({ kind = "notHit" }) end
 	end
 	return #out > 0 and out or nil
 end
@@ -552,6 +555,157 @@ elseif mode == "respec" then
 	result.enemy = enemy
 	result.weights = { dps = wDps, ehp = wEhp }
 	result.allowEhpLoss = allowEhpLoss
+elseif mode == "anoint" then
+	-- Compared with the worn amulet without its anoint, so the worn one stands in the same list
+	local amulet = C.equipped("Amulet")
+	if not amulet then
+		C.emit({ error = "No amulet is equipped." })
+		return
+	end
+	local copy, worn = new("Item"):Item(amulet:BuildRaw()), nil
+	for i = #copy.enchantModLines, 1, -1 do
+		local name = copy.enchantModLines[i].line:match("^Allocates (.+)$")
+		if name then
+			worn = name
+			table.remove(copy.enchantModLines, i)
+		end
+	end
+	copy:BuildModList()
+	local function with(nodes) return worn and { repSlotName = "Amulet", repItem = copy, addNodes = nodes } or { addNodes = nodes } end
+	local bare, bareMixed = measure(with(nil)), nil
+	-- "Ire" -> "Diluted Liquid Ire"
+	local emotions = {}
+	for _, name in pairs(data.currencyNames or LoadModule("Data/CurrencyNames")) do
+		local short = type(name) == "string" and not name:find("^Ancient") and name:match("Liquid (%a+)$")
+		if short then emotions[short] = name end
+	end
+	local all = {}
+	for id, treeNode in pairs(build.spec.tree.nodes) do
+		local node = build.spec.nodes[id] or treeNode
+		local isWorn = worn and node.dn and node.dn:lower() == worn:lower()
+		if treeNode.recipe and #treeNode.recipe > 0 and node.type == "Notable" and (isWorn or not granted[id]) and not node.alloc then
+			local mix = critCondition(node) ~= nil
+			local m, b = measure(with({ [node] = true }), mix), bare
+			if mix and noCrit then
+				bareMixed = bareMixed or measure(with(nil), true)
+				b = bareMixed
+			end
+			local r = describe(node)
+			r.id = id
+			r.worn = isWorn or nil
+			r.dpsPercent, r.ehpPercent = round(pct(m.dps, b.dps)), round(pct(m.TotalEHP, b.TotalEHP))
+			r.change = changes(m, b)
+			r.conditions = conditions(node)
+			r.points = node.pathDist and node.pathDist < 1000 and node.pathDist or nil  -- to allocate it in the tree instead
+			r.emotions = {}
+			for i, e in ipairs(treeNode.recipe) do r.emotions[i] = emotions[e] or e end
+			all[#all + 1] = r
+		end
+	end
+	local function best(value)
+		table.sort(all, function(a, b)
+			if value(a) ~= value(b) then return value(a) > value(b) end
+			return a.name < b.name
+		end)
+		local res, names = {}, {}
+		for _, r in ipairs(all) do
+			if #res >= 8 or value(r) <= 0 then break end
+			if not names[r.name] then names[r.name] = true; res[#res + 1] = r end
+		end
+		return res
+	end
+	for _, r in ipairs(all) do if r.worn then result.worn = r end end
+	result.wornName = worn
+	result.evaluated = #all
+	result.bestForDamage = best(function(r) return r.dpsPercent end)
+	result.bestForDefence = best(function(r) return r.ehpPercent end)
+	result.bestForBoth = best(function(r) return math.min(r.dpsPercent, r.ehpPercent) > 0 and r.dpsPercent + r.ehpPercent or 0 end)
+	result.note = nil
+elseif mode == "sockets" then
+	-- An empty socket is worth what its jewel is worth. The jewel here: of the modifiers a rare Ruby, Emerald or
+	-- Sapphire can have, the three with the highest gain (at most two prefixes and two suffixes), at average rolls
+	local maxPoints = tonumber(POBTOOL_ARGS[3]) or 4
+	local sockets = {}
+	for id, node in pairs(build.spec.nodes) do
+		local slotName = "Jewel " .. id
+		if node.type == "Socket" and not node.ascendancyName and build.itemsTab.slots[slotName] and not C.equipped(slotName)
+			and (node.alloc or node.path and node.pathDist and node.pathDist <= maxPoints) then
+			sockets[#sockets + 1] = { id = id, node = node, slot = slotName, points = node.alloc and 0 or node.pathDist }
+		end
+	end
+	table.sort(sockets, function(a, b) if a.points ~= b.points then return a.points < b.points end return a.id < b.id end)
+	local function jewel(baseName, lines)
+		local item = new("Item"):Item("Rarity: RARE\nTest Jewel\n" .. baseName .. "\nItem Level: 80\nImplicits: 0\n" .. table.concat(lines, "\n"))
+		item:BuildModList()
+		return item
+	end
+	local function put(socket, item)
+		local o = socket.points > 0 and pathOverride(socket.node) or {}
+		o.repSlotName, o.repItem = socket.slot, item
+		return o
+	end
+	local function bestJewel(field)
+		local first, top = sockets[1], nil
+		local empty = measure(first.points > 0 and pathOverride(first.node) or nil)
+		for _, baseName in ipairs({ "Ruby", "Emerald", "Sapphire" }) do
+			local blank, mods = jewel(baseName, {}), {}
+			for id, mod in pairs(blank.affixes or {}) do
+				if (mod.type == "Prefix" or mod.type == "Suffix") and blank:GetModSpawnWeight(mod) > 0 then
+					local lines = {}
+					for i, line in ipairs(mod) do lines[i] = itemLib.applyRange(line, 0.5) end
+					local m = measure(put(first, jewel(baseName, lines)))
+					local gain = pct(m[field], empty[field])
+					-- Damage taken from mana does not help while the main skill already runs out of mana
+					if gap(base) > 0 and table.concat(lines, " "):find("taken from Mana before Life", 1, true) then gain = 0 end
+					if gain > 0.05 then mods[#mods + 1] = { id = id, type = mod.type, group = mod.group, lines = lines, gain = gain } end
+				end
+			end
+			table.sort(mods, function(a, b) if a.gain ~= b.gain then return a.gain > b.gain end return a.id < b.id end)
+			local used, groups, lines, count = { Prefix = 0, Suffix = 0 }, {}, {}, 0
+			for _, x in ipairs(mods) do
+				if count < 3 and used[x.type] < 2 and not groups[x.group or x.id] then
+					used[x.type], groups[x.group or x.id], count = used[x.type] + 1, true, count + 1
+					for _, l in ipairs(x.lines) do lines[#lines + 1] = l end
+				end
+			end
+			if count > 0 then
+				local item = jewel(baseName, lines)
+				local m = measure(put(first, item))
+				if not top or m[field] > top.value then top = { value = m[field], base = baseName, lines = lines, item = item } end
+			end
+		end
+		return top
+	end
+	-- Sockets have no name: the nearest notable tells where they are
+	local function near(node)
+		local best, bd
+		for _, n in pairs(build.spec.nodes) do
+			if (n.type == "Notable" or n.type == "Keystone") and not n.ascendancyName and n.x and node.x then
+				local d = (n.x - node.x) ^ 2 + (n.y - node.y) ^ 2
+				if not bd or d < bd then best, bd = n, d end
+			end
+		end
+		return best and best.dn or nil
+	end
+	result.maxPoints = maxPoints
+	result.sockets = {}
+	if #sockets > 0 then
+		local jewels = { damage = bestJewel("dps"), defence = bestJewel("TotalEHP") }
+		for k, j in pairs(jewels) do result[k .. "Jewel"] = { base = j.base, lines = j.lines } end
+		for i = 1, math.min(5, #sockets) do
+			local s = sockets[i]
+			local r = { id = s.id, ids = {}, near = near(s.node), points = s.points, allocated = s.points == 0 }
+			for _, p in ipairs(s.points > 0 and s.node.path or {}) do r.ids[#r.ids + 1] = p.id end
+			for k, j in pairs(jewels) do
+				if build.itemsTab:IsItemValidForSlot(j.item, s.slot) then
+					local m = measure(put(s, j.item))
+					r[k] = { dpsPercent = round(pct(m.dps, base.dps)), ehpPercent = round(pct(m.TotalEHP, base.TotalEHP)) }
+				end
+			end
+			result.sockets[i] = r
+		end
+	end
+	result.note = nil
 else
 	C.emit({ error = "Unknown mode: " .. tostring(mode) })
 	return

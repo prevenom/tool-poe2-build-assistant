@@ -581,6 +581,17 @@ function M.respec(removed, added)
 	return done
 end
 
+-- Notables an item allocates (an amulet's anoint): PoB counts them, but they are not in the tree's allocNodes
+function M.grantedNodes()
+	local out, env = {}, build.calcsTab.mainEnv
+	for id in pairs(env and env.grantedPassives or {}) do
+		local node = build.spec.nodes[id] or build.spec.tree.nodes[id]
+		if node and not build.spec.allocNodes[id] then out[#out + 1] = node end
+	end
+	table.sort(out, function(a, b) return a.id < b.id end)
+	return out
+end
+
 -- Puts an item (its text in a file) into a slot of the loaded build, for calculations that need the whole build.
 -- Without a file nothing changes. As in compare_item.lua, an item without a quality line has none.
 function M.wear(path, slotName)

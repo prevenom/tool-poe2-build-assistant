@@ -90,6 +90,13 @@ class Rules(unittest.TestCase):
         self.assertEqual(play(f, order("Stab"), glory_when_full=False)[0]["eclipses"], 0)
         self.assertGreater(play(f, order("Stab"))[0]["eclipses"], 0)
 
+    def test_more_glory_generation_starts_eclipse_sooner(self):
+        start = []
+        for gain in (1, 1.5):
+            f = fighter([STAB], eclipse={"time": 1, "cost": 0, "glory": 60, "gain": gain, "delay": 3, "drain": 10}, darkness_regen=10, max_darkness=300)
+            start.append(next(x["t"] for x in play(f, order("Stab"), 12)[1] if x["what"] == "Eclipse"))
+        self.assertAlmostEqual(start[1] / start[0], 1 / 1.5, delta=0.15)
+
     def test_without_mana_the_free_attack_is_used(self):
         r, log = play(fighter([Attack("Big", 500, 500, 0.5, 0.5, cost=100), STAB], mana=250), order("Big"), 5)
         self.assertEqual([x["what"] for x in log[:4]], ["Big", "Big", "Stab", "Stab"])

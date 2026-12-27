@@ -154,6 +154,9 @@ function renderOverview() {
   });
   Object.entries(w.missing_attributes || {}).forEach(([a, n]) => facts.push(["danger", t("{attr} is {n} short: some items or gems are inactive", { attr: t(STAT_NAMES[a]), n: fmt(n) })]));
   (w.empty_slots || []).forEach((x) => facts.push(["danger", t("Empty slot: {slot}", { slot: t(x) })]));
+  if (o.amuletWithoutAnoint) facts.push(["warn", t("The amulet has no anoint. The Tree view rates every notable for it.")]);
+  const fs = (o.freeJewelSockets || [])[0];
+  if (fs != null) facts.push(["warn", fs ? t(fs === 1 ? "A free jewel socket is {n} point away (see Tree)." : "A free jewel socket is {n} points away (see Tree).", { n: fs }) : t("An allocated jewel socket is empty (see Tree).")]);
   (o.equipment || []).filter((e) => /^(Weapon|Helmet|Body|Gloves|Boots)/.test(e.slot) && e.item.baseLevel != null && o.level - e.item.baseLevel >= 20)
     .sort((a, b) => a.item.baseLevel - b.item.baseLevel).slice(0, 3)
     .forEach((e) => facts.push(["", t("Old base: {slot} – {item}, base level {lvl}", { slot: t(e.slot), item: e.item.name, lvl: e.item.baseLevel })]));
@@ -1102,7 +1105,7 @@ function stepText(line) {
   return "";
 }
 const TOOL_NAMES = {
-  build_overview: "build overview", compare_item: "item comparison", suggest_passives: "passive suggestions",
+  build_overview: "build overview", compare_item: "item comparison", suggest_passives: "passive suggestions", anoint_options: "anoints",
   evaluate_passive: "passive node", gem_options: "support gems", find_weak_spots: "weak spots",
   show_plan: "upgrade plan", add_plan_entry: "plan entry", update_plan_entry: "plan entry", remove_plan_entry: "plan entry",
 };
@@ -1189,6 +1192,33 @@ async function loadPassives() {
   setBusy("Rating reachable passives", false);
   if (!userView) tview = null;   // the home view includes the suggested paths: fit it again now that they are known
   renderInspector(); queueDraw();
+  loadExtras();
+}
+// Jewel sockets and anoints: the same for every number of points, so they load once per build
+async function loadExtras() {
+  if (S.extras) return;
+  const mine = S.extras = { sockets: { busy: true }, anoints: { busy: true } };
+  for (const k of ["sockets", "anoints"]) {
+    try { mine[k] = await call(api(k)); } catch (e) { mine[k] = { error: e.message }; }
+    if (S.extras !== mine) return;   // another character or build meanwhile
+    if (S.view === "tree") renderInspector();
+  }
+}
+function extrasHtml() {
+  const x = S.extras; if (!x || S.focus === "none") return "";
+  const def = S.focus === "defence", busy = `<div class="busy-line"><span class="dot busy"></span>${t("Calculating…")}</div>`;
+  const list = (r, rows) => r.busy ? busy : r.error ? `<div class="err">${esc(r.error)}</div>` : rows();
+  const row = (id, name, gain, detail) => `<div class="sug" data-node="${id}" tabindex="0"><span class="i">◆</span><span class="n">${esc(name)}</span><span class="g">${pct(gain)}</span><span class="d">${detail}</span></div>`;
+  const key = def ? "defence" : "damage", j = x.sockets[key + "Jewel"];
+  return `<h3>${t("Free jewel sockets")}</h3>` + list(x.sockets, () => !(x.sockets.sockets || []).length || !j ? `<div class="empty">${t("None within 4 points.")}</div>`
+    : x.sockets.sockets.slice(0, 3).filter((s) => s[key]).map((s) => row(s.id, t("near {name}", { name: s.near }), def ? s[key].ehpPercent : s[key].dpsPercent,
+        s.allocated ? t("allocated and empty") : s.points === 1 ? t("{n} point", { n: 1 }) : t("{n} points ", { n: s.points }).trim())).join("") +
+      `<div class="note">${esc(t("With this rare jewel (three best modifiers, average rolls): {jewel}", { jewel: `${j.base}: ${j.lines.join(", ")}` }))}</div>`) +
+    `<h3>${t("Anoint on the amulet")}</h3>` + list(x.anoints, () => (x.anoints.wornName ? `<div class="sub">${esc(t("Worn: {name}", { name: x.anoints.wornName }) +
+        (x.anoints.worn ? ` (${pct(def ? x.anoints.worn.ehpPercent : x.anoints.worn.dpsPercent)})` : ""))}</div>` : "") +
+      ((def ? x.anoints.bestForDefence : x.anoints.bestForDamage) || []).slice(0, 5).map((a) => row(a.id, a.name, def ? a.ehpPercent : a.dpsPercent,
+        `${def ? "DPS" : "EHP"} ${pct(def ? a.dpsPercent : a.ehpPercent)} · ${esc(a.emotions.join(", "))}${condNotes(a)}`)).join("") +
+      `<div class="note">${t("Compared with the amulet without an anoint. Notables for Ambush, Darkness, Shades or Stealth are missing here: PoB does not calculate them.")}</div>`);
 }
 // Conditions PoB counts as always met (or never) for a passive; from passives.lua
 function condText(c) {
@@ -1199,7 +1229,8 @@ function condText(c) {
   return t({ critNever: "Counted as never active: you crit too often for it.", critAlways: "Counted as always active: you crit regularly.",
     fullLife: "Only on Full Life. Counted because the configuration says you always are.",
     manaShort: "Takes damage from mana, but the main skill already lacks {n} mana per second, so the mana pool is rarely full in a fight.",
-    rareUnique: "Only against rare and unique enemies." }[c.kind] || c.kind, { n: fmt(c.manaMissingPerSecond, 1) });
+    rareUnique: "Only against rare and unique enemies.",
+    notHit: "Only while you have not been hit in the last 4 seconds. Path of Building counts it as always active." }[c.kind] || c.kind, { n: fmt(c.manaMissingPerSecond, 1) });
 }
 const condNotes = (x) => (x.conditions || []).map((c) => `<div class="cond">${esc(condText(c))}</div>`).join("");
 function sugList() {
@@ -1448,6 +1479,7 @@ function renderInspector() {
         `${s.attributeNodesOnPath ? t(s.attributeNodesOnPath > 1 ? " · {n} attribute nodes (+5 of your choice, not counted)" : " · {n} attribute node (+5 of your choice, not counted)", { n: s.attributeNodesOnPath }) : ""}${condNotes(s)}</span></div>`;
     }).join("");
   }
+  html += extrasHtml();
   const n = S.sel != null ? byId.get(S.sel) : null;
   html += `<h3>${n ? t("Selected node") : t("Tap a node to see what it does")}</h3>`;
   if (n) {
@@ -1473,7 +1505,11 @@ function renderInspector() {
   }
   if (S.ps?.note && S.focus !== "none") html += `<div class="note">${esc(t(S.ps.note))}</div>`;
   el.innerHTML = html;
-  el.querySelectorAll(".sug").forEach((d) => {
+  el.querySelectorAll("[data-node]").forEach((d) => {
+    const pick = () => { S.focusNode = +d.dataset.node; S.sel = S.focusNode; queueDraw(); };
+    d.onclick = pick; d.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
+  });
+  el.querySelectorAll(".sug[data-i]").forEach((d) => {
     const pick = () => {
       const i = +d.dataset.i;
       S.sug = S.sug === i ? null : i;
@@ -1498,7 +1534,7 @@ async function pickChar(name) {
   S.char = name; localStorage.setItem("char", name);
   $("charSub").textContent = "";
   const keepError = S.refreshing === false && S.error;  // an import error stays visible after the reload
-  Object.assign(S, { ov: null, tree: null, ps: null, sug: null, sel: null, gems: null, cmp: null, slots: null, tf: null, plan: null, quests: null, hist: null, heatData: null, error: keepError || null });
+  Object.assign(S, { ov: null, tree: null, ps: null, extras: null, sug: null, sel: null, gems: null, cmp: null, slots: null, tf: null, plan: null, quests: null, hist: null, heatData: null, error: keepError || null });
   tview = null; userView = false;
   S.buildVer = null;   // the next check takes the version this page now shows
   $("view-items").dataset.ready = "";
@@ -1527,7 +1563,7 @@ async function refreshInPlace() {
   let ov, tree = null;
   try { ov = await call(api("overview")); } catch { return; }
   if (S.tree && !S.tree.error) { try { tree = await call(api("tree")); } catch { /* keep the old tree */ } }
-  Object.assign(S, { ov, ps: null, sug: null, gems: null, slots: null, tf: null, plan: null, quests: null, hist: null, heatData: null });
+  Object.assign(S, { ov, ps: null, extras: null, sug: null, gems: null, slots: null, tf: null, plan: null, quests: null, hist: null, heatData: null });
   if (tree && tree.version === S.tree.version) {
     S.tree = tree; byId = new Map(tree.nodes.map((n) => [n.id, n]));
     tview = keep;                      // null: centred on the allocated passives again (homeView)
@@ -1642,6 +1678,8 @@ $("reloadBtn").onclick = async () => {
     const r = await call(api("refresh"), {});
     S.notice = r.imported ? (r.changes.length ? t("Imported: {list}", { list: r.changes.join(", ") }) : t("Imported, no changes"))
       : (r.buildChanged ? "" : t("Build file unchanged"));
+    const skipped = r.importInfo?.skipped || [];
+    if (skipped.length) S.error = t("Path of Building left out items it cannot place, so they are missing from every number: {list}", { list: skipped.join("; ") });
   } catch (e) { S.error = e.message; }
   setBusy("Importing the character", false);
   S.refreshing = false; $("reloadBtn").disabled = false;

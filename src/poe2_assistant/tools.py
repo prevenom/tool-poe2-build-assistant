@@ -168,6 +168,15 @@ TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "anoint_options",
+            "description": "Which notable to anoint on the amulet (Allocates ...): rates every notable that can be anointed by damage and EHP, "
+                           "with the distilled emotions it needs. Use for questions about anointing and when find_weak_spots reports an amulet without one.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "evaluate_passive",
             "description": "Calculates in Path of Building what one passive node does for this character. For an "
                            "unallocated node: the gain when allocating it including its path. For an allocated node: "
@@ -1000,6 +1009,7 @@ def condition_text(c: dict) -> str:
         "manaShort": (f"takes damage from mana, but the main skill already lacks {c.get('manaMissingPerSecond')} "
                       "mana per second, so the mana pool is rarely full in a fight"),
         "rareUnique": "only against rare and unique enemies",
+        "notHit": "only while you have not been Hit in the last 4 seconds; Path of Building counts it as always active",
     }.get(k, str(k))
 
 
@@ -1069,6 +1079,43 @@ def _passive_entry(n: dict, mana_now: dict | None = None) -> dict:
         # Say these with the value: PoB counts the bonus as configured, the game does not always
         out["conditions"] = _conditions(n)
     return out
+
+
+def condense_anoints(r: dict) -> dict:
+    """The notables worth anointing on the amulet, with what they cost in distilled emotions."""
+    if "error" in r:
+        return r
+
+    def entry(n: dict) -> dict:
+        return {"summary": f"{n['name']}: DPS {n['dpsPercent']:+.1f} %, EHP {n['ehpPercent']:+.1f} %", "stats": n.get("stats") or [],
+                "distilled_emotions": n.get("emotions") or [],
+                **({"or_in_the_tree": f"{n['points']} points away"} if n.get("points") else {}),
+                **({"conditions": _conditions(n)} if n.get("conditions") else {})}
+    return {
+        "main_skill": r.get("mainSkill"),
+        "worn_anoint": entry(r["worn"]) if r.get("worn") else r.get("wornName") or "none",
+        "best_for_damage": [entry(n) for n in (r.get("bestForDamage") or [])[:5]],
+        "best_for_defence": [entry(n) for n in (r.get("bestForDefence") or [])[:5]],
+        "best_for_both": [entry(n) for n in (r.get("bestForBoth") or [])[:3]],
+        "note": "Compared with the amulet without an anoint; a new anoint replaces the old one. Notables that only help Ambush, Darkness, "
+                "Shades or Stealth show 0 % here because PoB does not calculate them. The tool knows no prices of the emotions.",
+    }
+
+
+def condense_sockets(r: dict) -> dict:
+    """Free jewel sockets as a choice next to normal passives."""
+    if "error" in r or not r.get("sockets"):
+        return {}
+
+    def entry(s: dict) -> str:
+        where = "allocated and empty" if s["allocated"] else f"{s['points']} point{'s' if s['points'] != 1 else ''}"
+        gains = [f"{label} jewel DPS {s[k]['dpsPercent']:+.1f} %, EHP {s[k]['ehpPercent']:+.1f} %" for k, label in (("damage", "damage"), ("defence", "defence")) if s.get(k)]
+        return f"Jewel socket near {s.get('near')} ({where}): " + "; ".join(gains)
+    return {"free_jewel_sockets": {
+        "sockets": [entry(s) for s in r["sockets"]],
+        **{f"{k}_jewel": f"{j['base']}: " + ", ".join(j["lines"]) for k in ("damage", "defence") if (j := r.get(k + "Jewel"))},
+        "note": "The gain comes from the jewel, not from the socket. Calculated with a rare jewel with the three best of its possible modifiers at average "
+                "rolls; a jewel you own can be compared with compare_item."}}
 
 
 def condense_passives(r: dict) -> dict:
@@ -1255,6 +1302,10 @@ def weak_spots(overview: dict) -> dict:
         **({"chaos_resistance_endgame": chaos_endgame} if chaos_endgame else {}),
         "missing_attributes": missing_attr,
         "empty_slots": overview.get("emptySlots") or [],
+        **({"amulet_without_anoint": "The amulet allocates no notable yet; anoint_options rates every one."}
+           if overview.get("amuletWithoutAnoint") else {}),
+        **({"free_jewel_sockets": [f"{n} point{'s' if n != 1 else ''} away" if n else "allocated and empty" for n in sockets]}
+           if (sockets := overview.get("freeJewelSockets")) else {}),
         "mana": mana,
         "lowest_maximum_hits_taken": [f"{k} {v}" for k, v in lowest_hits],
         # Every defence the build has, not only evasion: armour, energy shield and block builds read the same
@@ -1608,8 +1659,11 @@ class Toolbox:
                 return json.dumps(condense_craft(mods, r), ensure_ascii=False)
             if name == "suggest_passives":
                 max_points = min(max(int(args.get("max_points") or 4), 1), 8)  # larger values get slow
-                r = pob.suggest_passives(self.pob_path, self.build_xml, max_points, config=self.config)
-                return json.dumps(condense_passives(r), ensure_ascii=False)
+                with ThreadPoolExecutor(2) as pool:
+                    r, s = [pool.submit(f, self.pob_path, self.build_xml, max_points, config=self.config) for f in (pob.suggest_passives, pob.free_sockets)]
+                    return json.dumps({**condense_passives(r.result()), **condense_sockets(s.result())}, ensure_ascii=False)
+            if name == "anoint_options":
+                return json.dumps(condense_anoints(pob.anoints(self.pob_path, self.build_xml, config=self.config)), ensure_ascii=False)
             if name == "evaluate_passive":
                 r = pob.passive_node(self.pob_path, self.build_xml, str(args.get("name") or ""), config=self.config)
                 out = condense_passive_node(r)
@@ -1620,11 +1674,13 @@ class Toolbox:
                         out = with_simulation(out, fight)
                 return json.dumps(out, ensure_ascii=False)
             if name == "passive_respec":
-                r = pob.passive_respec(self.pob_path, self.build_xml, int(args.get("max_points") or 7),
-                                       enemy="boss" if args.get("enemy") == "boss" else "map",
-                                       dps_weight=float(args.get("dps_weight") or 1), ehp_weight=float(args.get("ehp_weight") or 1),
-                                       allow_ehp_loss=bool(args.get("allow_ehp_loss")), config=self.config)
-                return json.dumps(condense_respec(r), ensure_ascii=False)
+                with ThreadPoolExecutor(2) as pool:
+                    s = pool.submit(pob.free_sockets, self.pob_path, self.build_xml, config=self.config)
+                    r = pob.passive_respec(self.pob_path, self.build_xml, int(args.get("max_points") or 7),
+                                           enemy="boss" if args.get("enemy") == "boss" else "map",
+                                           dps_weight=float(args.get("dps_weight") or 1), ehp_weight=float(args.get("ehp_weight") or 1),
+                                           allow_ehp_loss=bool(args.get("allow_ehp_loss")), config=self.config)
+                    return json.dumps({**condense_respec(r), **condense_sockets(s.result())}, ensure_ascii=False)
             if name == "stat_value":
                 r = pob.stat_value(self.pob_path, self.build_xml, [str(x) for x in args.get("lines") or []], config=self.config)
                 return json.dumps(r, ensure_ascii=False)

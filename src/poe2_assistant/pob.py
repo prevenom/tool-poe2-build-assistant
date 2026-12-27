@@ -122,6 +122,16 @@ def suggest_passives(pob_path: str, build_xml: str, max_points: int = 4, top: in
     return run(pob_path, "passives.lua", os.path.abspath(build_xml), "suggest", str(max_points), str(top), config=config)
 
 
+def anoints(pob_path: str, build_xml: str, config: str | None = None) -> dict:
+    """What each notable an amulet can allocate would add, compared with the worn amulet without its anoint."""
+    return run(pob_path, "passives.lua", os.path.abspath(build_xml), "anoint", config=config)
+
+
+def free_sockets(pob_path: str, build_xml: str, max_points: int = 4, config: str | None = None) -> dict:
+    """Free jewel sockets within reach, each with a good (not perfect) jewel in it."""
+    return run(pob_path, "passives.lua", os.path.abspath(build_xml), "sockets", str(max_points), config=config)
+
+
 def passive_power(pob_path: str, build_xml: str, max_points: int = 4, config: str | None = None) -> dict:
     return run(pob_path, "passives.lua", os.path.abspath(build_xml), "power", str(max_points), config=config)
 

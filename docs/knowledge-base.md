@@ -48,6 +48,8 @@ Torture, Heavy Stun and mana, by the rules in the game's texts. It tries many si
 - **Comparing passives:** `remove_passives` and `add_passives` (exact names) do the same for the tree, for passives PoB shows with 0 %. What hangs on a
   removed passive goes too; added ones bring their path. `evaluate_passive` plays this fight by itself when a passive is
   about Ambush, Darkness, Shades, Stealth, High Alert, Eclipse or Glory.
+- **Anoints and Glory:** notables an amulet allocates count like allocated ones. "Increased Glory generation" speeds up the Glory that Eclipse gets from
+  Darkness; that is read from the wording, not recorded in game yet, and the result says so under `assumed`.
 - **High Alert:** the game puts nearby enemies on High Alert for 8 s when Stealth is broken. Bonuses against High Alert Enemies count in that time in the
   best run only, because nobody has measured yet whether bosses take it.
 - **Heavy Stun:** damage fills the boss's Stun bar; at 100 % it is Heavy Stunned. An Engulfed target explodes then (game text), and the simulation lets

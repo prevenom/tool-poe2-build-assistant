@@ -172,6 +172,8 @@ def fighter(data: dict, build: dict, text: dict) -> Fighter:
         if s["name"] == "Eclipse":
             rate = first["normal"].get("castRate") or 1.33
             eclipse = {"time": 1 / rate, "cost": first["normal"]["cost"], "glory": stats.get("active_skill_requires_X_glory", 100),
+                       # Read as: Eclipse's Glory from Darkness is Glory generation too (not recorded in game)
+                       "gain": 1 + analysis._sum(f.lines, r"^(\d+)% increased Glory generation$") / 100,
                        "delay": stats.get("eclipse_duration_until_darkness_drain_starts_ms", 3000) / 1000,
                        "drain": stats.get("eclipse_base_darkness_drain_per_minute", 438) / 60}
             continue
@@ -220,6 +222,8 @@ def fighter(data: dict, build: dict, text: dict) -> Fighter:
         notes.append("not counted: Duplicity (needs an enemy Hit)")
     if "Into the Shadows" in f.nodes:
         notes.append("not counted: Into the Shadows (needs an enemy Hit)")
+    if eclipse and eclipse["gain"] > 1:
+        notes.append(f"assumed: {100 * (eclipse['gain'] - 1):.0f} % increased Glory generation also speeds up the Glory Eclipse gets from Darkness")
     return Fighter(attacks, vanish, c["BaseMaximumDarkness"] + best_level, regen, c["BaseMoreDamagePerDarkness"] / 100 * (1 + (effect + effect_lines) / 100),
                    int(f.shade_limit), base_life * longer, data["stats"]["mana"], data["stats"]["manaRegen"], eclipse, notes,
                    c.get("HighAlertOnStealthBrokenDuration") or 8, 1 + c.get("HeavyStunThresholdModifier", 500) / 100,
@@ -256,7 +260,8 @@ def report(data: dict, build: dict, text: dict) -> dict:
         "percent_change_without": r["without"],
         "open_questions": r["open_questions"], "other_orders": r["alternatives"],
         "first_seconds": [f"{x['t']} s {x['what']}: {x['damage']} damage, {x['darkness']} Darkness, {x['shades']} Shades" for x in r["log"][:16]],
-        "not_counted": [x.removeprefix("not counted: ") for x in f.notes] + ["Bleeding, Poison, Impale damage, Volatile Shades, '% increased damage with Shades'", "movement and dodging",
+        **({"assumed": a} if (a := [x.removeprefix("assumed: ") for x in f.notes if x.startswith("assumed: ")]) else {}),
+        "not_counted": [x.removeprefix("not counted: ") for x in f.notes if not x.startswith("assumed: ")] + ["Bleeding, Poison, Impale damage, Volatile Shades, '% increased damage with Shades'", "movement and dodging",
             "enemy armour holds back small Hits more than large ones: with weak weapons Ambushes are worth more, and Shade copies less, than shown"],
     }
 
@@ -378,7 +383,7 @@ def simulate(f: Fighter, order: dict, a: dict, seconds: float = SECONDS, log: li
             return  # no Glory while Eclipse is active
         room = f.max_darkness - darkness
         if f.eclipse:
-            glory = min(glory + (x if a["glory_when_full"] else min(x, room)), f.eclipse["glory"])
+            glory = min(glory + (x if a["glory_when_full"] else min(x, room)) * f.eclipse.get("gain", 1), f.eclipse["glory"])
         darkness += min(x, room)
 
     def drain(since: float) -> float:

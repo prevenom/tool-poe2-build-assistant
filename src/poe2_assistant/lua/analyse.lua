@@ -100,8 +100,10 @@ for _, slot in ipairs(build.itemsTab.orderedSlots) do
 	end
 end
 
-local passives = {}
-for id, node in pairs(build.spec.allocNodes) do
+local passives, nodes, granted = {}, {}, {}
+for id, node in pairs(build.spec.allocNodes) do nodes[id] = node end
+for _, node in ipairs(C.grantedNodes()) do nodes[node.id], granted[node.id] = node, true end
+for id, node in pairs(nodes) do
 	if node.dn and node.sd and #node.sd > 0 and not C.isQuestNode(node) and node.type ~= "ClassStart" and node.type ~= "AscendClassStart"
 		and node.type ~= "Socket" then
 		local lines, understood = {}, false
@@ -111,6 +113,7 @@ for id, node in pairs(build.spec.allocNodes) do
 			understood = understood or lines[i].pob == "yes"
 		end
 		passives[#passives + 1] = { id = id, name = node.dn, type = node.type, ascendancy = node.ascendancyName, attribute = node.isAttribute or nil,
+			granted = granted[id],  -- by an item, e.g. the amulet's anoint
 			lines = lines, without = understood and loss({ removeNodes = { [node] = true } }) or nil }
 	end
 end

@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from poe2_assistant.agent import extract_items  # noqa: E402
 from poe2_assistant.tools import (  # noqa: E402
-    condense_comparison, condense_gems, condense_overview, condense_passive_node, condense_passives, mana_fixes, socket_need)
+    condense_anoints, condense_comparison, condense_gems, condense_overview, condense_passive_node, condense_passives, condense_sockets, mana_fixes, socket_need, weak_spots)
 
 DAGGER = """Item Class: Daggers
 Rarity: Rare
@@ -450,6 +450,30 @@ class Assumptions(unittest.TestCase):
         self.assertIn("Lesser", socket_need(3))
         self.assertIn("Greater", socket_need(4))
         self.assertIn("only as a swap", socket_need(6))
+
+
+class AnointsAndSockets(unittest.TestCase):
+    def test_anoints(self):
+        r = condense_anoints({"mainSkill": "Stab", "bestForDamage": [
+            {"name": "Sharp", "dpsPercent": 9.6, "ehpPercent": 6.1, "stats": ["x"], "emotions": ["Liquid Disgust"], "points": 6, "conditions": [{"kind": "notHit"}]}]})
+        self.assertEqual(r["worn_anoint"], "none")
+        best = r["best_for_damage"][0]
+        self.assertEqual(best["summary"], "Sharp: DPS +9.6 %, EHP +6.1 %")
+        self.assertIn("not been Hit", str(best["conditions"]))
+        self.assertEqual(condense_anoints({"error": "No amulet is equipped."}), {"error": "No amulet is equipped."})
+
+    def test_sockets(self):
+        s = {"near": "Sharp", "points": 1, "allocated": False, "damage": {"dpsPercent": 6.8, "ehpPercent": 0}}
+        r = condense_sockets({"sockets": [s], "damageJewel": {"base": "Ruby", "lines": ["10% increased Attack Damage"]}})["free_jewel_sockets"]
+        self.assertEqual(r["sockets"], ["Jewel socket near Sharp (1 point): damage jewel DPS +6.8 %, EHP +0.0 %"])
+        self.assertEqual(r["damage_jewel"], "Ruby: 10% increased Attack Damage")
+        self.assertEqual(condense_sockets({"sockets": []}), {})
+
+    def test_weak_spots(self):
+        r = weak_spots({"level": 80, "amuletWithoutAnoint": True, "freeJewelSockets": [0, 1, 3]})
+        self.assertIn("anoint_options", r["amulet_without_anoint"])
+        self.assertEqual(r["free_jewel_sockets"], ["allocated and empty", "1 point away", "3 points away"])
+        self.assertNotIn("amulet_without_anoint", weak_spots({"level": 80}))
 
 
 if __name__ == "__main__":

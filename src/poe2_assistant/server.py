@@ -222,6 +222,10 @@ def make_handler(app: App):
                 if what == "passives":
                     pts = min(max(int(q.get("max_points") or 4), 1), 8)
                     return c.cached(f"passives{pts}", lambda: pob.suggest_passives(c.cfg.pob_path, c.xml, pts, 8, config=tb.config))
+                if what == "anoints":
+                    return c.cached("anoints", lambda: pob.anoints(c.cfg.pob_path, c.xml, config=tb.config))
+                if what == "sockets":
+                    return c.cached("sockets", lambda: pob.free_sockets(c.cfg.pob_path, c.xml, config=tb.config))
                 if what == "passive":
                     node = q.get("node") or ""
                     r = c.cached(f"passive:{node}", lambda: pob.passive_node(c.cfg.pob_path, c.xml, node, config=tb.config))
@@ -401,7 +405,7 @@ def import_from_api(c: "Character", settings: dict) -> dict:
         else:
             shutil.copyfile(c.xml, gui)
             copied = True
-    return {"character": r.get("character"), "level": r.get("level"), "copiedToPob": copied}
+    return {"character": r.get("character"), "level": r.get("level"), "copiedToPob": copied, "skipped": r.get("skipped") or []}
 
 
 def refresh(c: "Character") -> dict:

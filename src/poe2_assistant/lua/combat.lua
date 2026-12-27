@@ -32,6 +32,9 @@ end
 for _, node in pairs(build.spec.allocNodes) do
 	for _, text in ipairs(node.sd or {}) do read(text) end
 end
+for _, node in ipairs(C.grantedNodes()) do
+	for _, text in ipairs(node.sd or {}) do read(text) end
+end
 for _, slot in ipairs(build.itemsTab.orderedSlots) do
 	local item = C.equipped(slot.slotName)
 	for _, list in ipairs(item and { "enchantModLines", "runeModLines", "implicitModLines", "explicitModLines" } or {}) do
