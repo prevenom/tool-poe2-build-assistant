@@ -18,6 +18,7 @@ local calc = build.calcsTab:GetMiscCalculator()
 local mainIdx, mainName = C.mainDamageGroup(calc)
 local function round(v) return math.floor((v or 0) * 10 + 0.5) / 10 end
 
+local tradeHelpers = LoadModule("Classes/TradeHelpers")
 local RES = { "Fire", "Cold", "Lightning", "Chaos" }
 local function view(o)
 	local v = { life = round(o.Life), energyShield = round(o.EnergyShield), ehp = round(o.TotalEHP),
@@ -78,7 +79,7 @@ for _, slotName in ipairs(SLOTS) do
 				end
 			end
 			result.slots[#result.slots + 1] = { slot = slotName, item = C.itemSummary(item), itemClass = item.base and item.base.type,
-				lines = lines, without = view(o), leechOnlyHere = leechOnlyHere(slotName, item, base),
+				tradeCategory = tradeHelpers.getTradeCategory(slotName, item), lines = lines, without = view(o), leechOnlyHere = leechOnlyHere(slotName, item, base),
 				attributeSwap = C.attributeSwap(calc, { repSlotName = slotName, mainSocketGroup = mainIdx }, o) }
 		else
 			result.slots[#result.slots + 1] = { slot = slotName, item = C.itemSummary(item), error = tostring(o) }

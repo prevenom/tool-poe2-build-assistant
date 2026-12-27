@@ -16,7 +16,7 @@ For players who want to make build decisions with real numbers without operating
 - Paste an item from the game → comparison with the equipped item (damage per skill, life, EHP, resistances, attributes) → recommendation
 - Use, craft or sell: a pasted item's modifiers are recognised with tier (and the best tier its item level allows), prefix or suffix, and free slots. The tool shows what the best modifier for each free slot would add, the weakest modifier to replace, and how many top-tier modifiers it has. It knows no prices: for selling it points to the trade site, where you search yourself.
 - What a replacement needs: for every equipped slot, the resistances and attributes the build would miss with that slot empty (the minimum a replacement must bring, e.g. for a trade search), and the life, EHP and damage the item carries
-- Trade filter per slot: item class, maximum level and attribute requirements, minimum resistances and attributes (as the trade site's pseudo stats), what to keep from the worn item (life, movement speed, …) and weights for two weighted sums (damage and defence) of the most valuable modifiers, to copy as text. The tool never searches the trade site: you search and buy yourself
+- Trade filter per slot: item class, maximum level and attribute requirements, minimum resistances and attributes (as the trade site's pseudo stats), what to keep from the worn item (life, movement speed, …) and weights for two weighted sums (damage and defence) of the most valuable modifiers, to copy as text. **Search on the trade site** opens the site in your browser with these filters already set (optionally with item rarity). The tool never searches the trade site itself: you click the link, search and buy yourself
 - Price check (optional): [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2), a separate program, shown next to the item comparison; see [Exiled Exchange 2](#exiled-exchange-2-optional)
 - Paste a jewel → tried in every jewel socket of the passive tree that is allocated or a few points away (path included)
 - Summarise the build and point out weaknesses. The overview lists mechanics of the build that PoB does not calculate (Ambush, Darkness, Stealth, Jagged Edge shards and others), so they are not missing from the number unnoticed
@@ -70,6 +70,7 @@ User ── question / item text ──▶ agent.py ──▶ Ollama (language m
 | `src/poe2_assistant/poe_api.py`, `importer.py` | Character import from the Path of Exile API with PoB's login |
 | `src/poe2_assistant/updater.py` | Updates the installed Path of Building and the tool itself |
 | `src/poe2_assistant/exchange.py` | Exiled Exchange 2 as an optional companion: install, start, its stat list |
+| `src/poe2_assistant/trade_link.py` | The link that opens the trade site with a slot's filters set (no request to the site) |
 | `src/poe2_assistant/history.py` | Build history (a snapshot whenever the build file changed) |
 | `src/poe2_assistant/agent.py` | Conversation loop with Ollama, system prompt, item detection |
 | `src/poe2_assistant/tools.py` | Tools for the model; condenses PoB's results |

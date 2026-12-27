@@ -71,6 +71,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn { min-height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--fill);
        cursor: pointer; white-space: nowrap; transition: background .15s; }
 .btn:hover { background: var(--fill-2); }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+a.btn:not(.primary) { color: inherit; }
 .btn.primary { background: var(--amber); color: var(--on-amber); border-color: transparent; font-weight: 600; }
 .btn.primary:hover { background: #ffc164; }
 .btn.primary:disabled { opacity: .5; cursor: default; }

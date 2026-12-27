@@ -8,7 +8,7 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 
-from . import analysis, combat, estimates, exchange, history, knowledge, pob
+from . import analysis, combat, estimates, exchange, history, knowledge, pob, trade_link
 from .plan import Plan, PlanError, checks as plan_checks, progress
 
 TOOLS = [
@@ -664,7 +664,7 @@ def trade_weights(craft: tuple[dict, dict] | None, chaos_missing: float, mana_sh
                 per = gain / best
                 old = cands[kind].get(stat)
                 if not old or per > old["per"]:
-                    cands[kind][stat] = {"stat": stat, "per": per, "best_roll": " / ".join(tier["lines"]),
+                    cands[kind][stat] = {"stat": stat, "per": per, "best": best, "gain": gain, "affix": g.get("type"), "best_roll": " / ".join(tier["lines"]),
                                          "gain_at_best_roll": f"{'damage' if kind == 'damage' else 'EHP'} {gain:+.1f} %"}
     out = {}
     for kind, c in cands.items():
@@ -672,7 +672,8 @@ def trade_weights(craft: tuple[dict, dict] | None, chaos_missing: float, mana_sh
         if rows:
             best = rows[0]["per"]
             out[f"weighted_sum_{kind}"] = [{"stat": v["stat"], "weight": round(v["per"] / best, 2), "best_roll": v["best_roll"],
-                                            "gain_at_best_roll": v["gain_at_best_roll"]} for v in rows]
+                                            "gain_at_best_roll": v["gain_at_best_roll"],
+                                            "best": v["best"], "gain": v["gain"], "affix": v["affix"]} for v in rows]
     if left_out:
         out["left_out_of_weights"] = [f"{st}: the main skill already lacks mana, so damage taken from mana is not "
                                       "reliable (PoB counts the full mana pool)" for st in dict.fromkeys(left_out)]
@@ -691,7 +692,9 @@ def condense_trade_filter(needs: dict, craft: tuple[dict, dict] | None, level: i
     for k in ("Fire", "Cold", "Lightning"):
         miss = w["resistances"][k]["missing"]
         if miss > 0:
-            pseudo.append({"stat": f"+#% total to {k} Resistance", "min": miss, "why": "missing with the slot empty"})
+            gap = now["resistances"][k]["missing"]  # missing already today, with the worn item
+            pseudo.append({"stat": f"+#% total to {k} Resistance", "min": miss, "why": "missing with the slot empty",
+                           **({"missing_today": gap} if gap > 0 else {})})
     chaos_share = w["resistances"]["Chaos"]["missing"] - now["resistances"]["Chaos"]["missing"]
     if chaos_share > 0:
         pseudo.append({"stat": "+#% total to Chaos Resistance", "min": chaos_share,
@@ -736,6 +739,9 @@ def condense_trade_filter(needs: dict, craft: tuple[dict, dict] | None, level: i
     return {
         "slot": s["slot"],
         "item_class": s.get("itemClass"),
+        "trade_category": s.get("tradeCategory"),
+        "can_have_rarity": any(trade_stat(line) == trade_link.RARITY for g in ((craft or [{}])[0].get("groups") or [])
+                               for tier in g["tiers"] for line in tier["lines"]),
         "worn_item": item.get("name") or item.get("base"),
         "requirements": {"max_level": level,
                          **{f"max_{names[a].lower()}": int(v["value"]) for a, v in w["attributes"].items()}},
@@ -1624,7 +1630,11 @@ class Toolbox:
             if name == "trade_filter":
                 out = self.trade_filter(str(args.get("slot") or ""))
                 self.only_leech = out.get("only_source_of_leech") or []
-                return json.dumps(out, ensure_ascii=False)
+                for k in ("weighted_sum_damage", "weighted_sum_defence"):  # what only the link needs
+                    for x in out.get(k) or []:
+                        for y in ("best", "gain", "affix"):
+                            x.pop(y, None)
+                return json.dumps({k: v for k, v in out.items() if k not in ("trade_category", "can_have_rarity")}, ensure_ascii=False)
             if name == "slot_minimums":
                 r = pob.slot_needs(self.pob_path, self.build_xml, str(args.get("slot") or ""), config=self.config)
                 return json.dumps(condense_slot_needs(r, is_endgame(self.overview())), ensure_ascii=False)

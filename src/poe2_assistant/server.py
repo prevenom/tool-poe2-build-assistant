@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from . import builds, config, exchange, history, pob
 from .__main__ import build_xml, character_settings, read_notes
-from . import importer, poe_api, updater
+from . import importer, poe_api, trade_link, updater
 from .agent import Assistant, from_trade_site
 from .tools import (Toolbox, condense_comparison, condense_overview, condense_passive_node, condense_passives, appraisal_summary, price_mods,
                     is_endgame, weak_spots)
@@ -211,7 +211,9 @@ def make_handler(app: App):
                     return exchange.league_check(importer.league_of(c.folder), exchange.info().get("league"))
                 if what == "tradefilter":
                     slot = q.get("slot") or ""
-                    return c.cached(f"tradefilter:{slot}", lambda: tb.trade_filter(slot))
+                    r = c.cached(f"tradefilter:{slot}", lambda: tb.trade_filter(slot))
+                    league = importer.league_of(c.folder) or exchange.info().get("league")
+                    return {**r, "link": trade_link.links(r, c.cfg.pob_path, league)}
                 if what == "slots":
                     r = c.cached("slots", lambda: pob.slot_needs(c.cfg.pob_path, c.xml, config=tb.config))
                     return {**r, "endgame": is_endgame(c.cached("overview", tb.overview))} if "error" not in r else r

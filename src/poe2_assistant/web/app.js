@@ -458,6 +458,7 @@ function renderTradeFilter() {
     (f.only_source_of_leech || []).map((x) => `<div class="note">${esc(leechWarning(x))}</div>`).join("") +
     `<div class="line" style="margin-top:10px"><button class="btn primary small" id="tfCopy">${t("Copy as text")}</button>` +
     `<a class="btn small" href="https://www.pathofexile.com/trade2" target="_blank" rel="noopener noreferrer">${t("Open the trade site")}</a></div></section>` +
+    `<section class="panel" id="tfLink"></section>` +
     `<section class="panel"><h2>${t("Minimum values")}</h2>${f.minimum_values.length ? rows(f.minimum_values) : `<div class="empty">${t("No gap opens with this slot empty.")}</div>`}</section>` +
     (f.keep_from_worn_item.length ? `<section class="panel"><h2>${t("Keep from the worn item")}</h2>${rows(f.keep_from_worn_item)}</section>` : "") +
     [["weighted_sum_damage", t("by damage")], ["weighted_sum_defence", t("by EHP")]].map(([k, label]) => f[k]?.length ?
@@ -466,7 +467,26 @@ function renderTradeFilter() {
       `</table><div class="note">${t("Weight 1 is the most valuable modifier per point. Set the minimum of the sum yourself.")}` +
       (k === "weighted_sum_defence" && f.left_out_of_weights?.length ? ` ${esc(t("Left out because the main skill already lacks mana: damage taken from mana."))}` : "") + `</div></section>` : "").join("") + `</div>`;
   el.innerHTML = h;
+  renderTradeLink();
   $("tfCopy").onclick = async () => { try { await navigator.clipboard.writeText(tradeFilterText(f)); showNotice(t("Filter copied")); } catch {} };
+}
+// A ready search: a plain link that the player opens; the tool itself never calls the trade site
+function renderTradeLink() {
+  const el = $("tfLink"), l = S.tf.link;
+  if (!l || !l.plain) {
+    el.innerHTML = `<h2>${t("Search on the trade site")}</h2><div class="empty">${t(l?.no_league ? "The league is not known yet. Press Reload to import the character from the game." : "No link for this slot.")}</div>`;
+    return;
+  }
+  const x = S.tfRarity && l.rarity || l.plain, n = (v) => fmt(v, v % 1 ? 1 : 0);
+  const rows = (list) => `<table class="t">` + list.map((s) => `<tr><td><code>${esc(s.stat)}</code></td><td class="v">≥&nbsp;${n(s.min)}</td></tr>`).join("") + `</table>`;
+  el.innerHTML = `<h2>${t("Search on the trade site")}<span class="sub">${esc(l.league)}</span></h2>` +
+    (x.minimum.length ? `<div class="muted">${t("Must have")}</div>${rows(x.minimum)}` : "") +
+    (x.some_of ? `<div class="muted" style="margin-top:10px">${esc(t(x.some_of.by === "damage" ? "At least {n} of these, for damage" : "At least {n} of these, for EHP", { n: x.some_of.count }))}</div>${rows(x.some_of.stats)}` : "") +
+    (x.not_in_link.length ? `<div class="note">${esc(t("Not in the link, set it yourself: {list}", { list: x.not_in_link.join("; ") }))}</div>` : "") +
+    `<div class="note">${t("Only items with instant buyout. Life and energy shield: 60 % of the worn item, so that something is found. Everything can be changed on the trade site.")}</div>` +
+    (l.rarity ? `<label class="line" style="margin-top:10px"><input type="checkbox" id="tfRarity"${S.tfRarity ? " checked" : ""}> ${t("With item rarity")}</label>` : "") +
+    `<div class="line" style="margin-top:10px"><a class="btn primary small" id="tfOpen" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${t("Search on the trade site")}</a></div>`;
+  if (l.rarity) $("tfRarity").onchange = (e) => { S.tfRarity = e.target.checked; renderTradeLink(); };
 }
 function renderJewel(r, c) {
   const opts = c.options || [];
