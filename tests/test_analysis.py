@@ -147,6 +147,15 @@ class CompleteAnswers(unittest.TestCase):
 
 
 class Waste(unittest.TestCase):
+    def test_empowered_lines_need_a_source(self):
+        coin = [("Coin", line("Hits with Empowered Attacks Impale", pob="no"))]
+        self.assertIn("needs empowered", str(analyse(["Blade of Night", "Whirling Blades"], coin)["wasted"]["feeds_nothing_in_this_build"]))
+        text = {**TEXT, "gems": [*TEXT["gems"], gem("Cry", "Warcry", text="Perform a Warcry, Empowering subsequent Melee Attacks."),
+                                 gem("Haste of Spells", text="Empowering the next Repeatable Spell you cast to Repeat. Not for attacks.")]}
+        for skill, sources in (("Cry", ["Cry"]), ("Haste of Spells", [])):
+            f = analysis.Facts(build(["Blade of Night", skill], coin), text)
+            self.assertEqual((f.empowerers, "empowered" in f.used), (sources, bool(sources)))
+
     def setUp(self):
         self.r = analyse(["Blade of Night", "Shroud"], [
             ("Harmful", line("20% reduced Critical Hit Chance", dps=-2.1)), ("Fine", line("20% increased Attack Damage", dps=4)),

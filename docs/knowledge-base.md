@@ -48,6 +48,10 @@ Torture, Heavy Stun and mana, by the rules in the game's texts. It tries many si
 - **Comparing passives:** `remove_passives` and `add_passives` (exact names) do the same for the tree, for passives PoB shows with 0 %. What hangs on a
   removed passive goes too; added ones bring their path. `evaluate_passive` plays this fight by itself when a passive is
   about Ambush, Darkness, Shades, Stealth, High Alert, Eclipse or Glory.
+- **List "For Ambush and Darkness"** (`suggest_passives`, `anoint_options`, Tree view): the gain of ONE Ambush hit of the main skill with full Darkness.
+  Lines about Ambushing Skills and High Alert go into PoB as plain attack modifiers on top of those the build already has; more maximum Darkness
+  counts 2 % more damage per point times the increased amount consumed. Passives without a number are listed as text. It is no DPS value.
+- **Settings that are off:** a support such as Retreat III shows 0 % while its condition is not ticked in PoB's Configuration. The gem tools name that setting.
 - **Anoints and Glory:** notables an amulet allocates count like allocated ones. "Increased Glory generation" speeds up the Glory that Eclipse gets from
   Darkness; that is read from the wording, not recorded in game yet, and the result says so under `assumed`.
 - **High Alert:** the game puts nearby enemies on High Alert for 8 s when Stealth is broken. Bonuses against High Alert Enemies count in that time in the

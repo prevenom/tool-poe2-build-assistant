@@ -36,7 +36,8 @@ if mode == "zero" then
 					local without = d()
 					gem.enabled = true
 					if math.abs(without / base - 1) < 0.0005 then
-						res[#res + 1] = { skill = sg.name, support = gem.nameSpec, notCalculated = C.unmappedStats(ge) }
+						res[#res + 1] = { skill = sg.name, support = gem.nameSpec, notCalculated = C.unmappedStats(ge),
+							settingOff = C.offConditions(ge) }
 					end
 				end
 			end
@@ -275,7 +276,7 @@ for _, gem in ipairs(group.gemList) do
 		gem.enabled = true
 		current[#current + 1] = { name = gem.nameSpec, gem = gem, tier = gem.gemData.Tier, dpsPercentIfRemoved = pct(without),
 			manaPerSecondIfRemoved = manaWithout and round(manaWithout) or nil,
-			notCalculated = C.unmappedStats(gem.gemData.grantedEffect) }
+			notCalculated = C.unmappedStats(gem.gemData.grantedEffect), settingOff = C.offConditions(gem.gemData.grantedEffect) }
 	end
 end
 dps()
@@ -304,7 +305,7 @@ local function tryWith(gemData, disable)
 	return ok and v or nil, mana and round(mana) or nil, balance
 end
 
-local candidates = {}
+local candidates, behindSetting = {}, {}
 local seenName, evaluated = {}, 0
 for _, gemData in pairs(data.gems) do
 	local ge = gemData.grantedEffect
@@ -329,10 +330,14 @@ for _, gemData in pairs(data.gems) do
 				replacesSameFamily = sameFamily,
 				usedInOtherSkills = usedIn[ge.id],
 			}
+		elseif gemData.Tier and gemData.Tier > 0 then
+			local off = C.offConditions(ge)
+			if off then behindSetting[#behindSetting + 1] = { name = gemData.name, tier = gemData.Tier, settingOff = off, description = ge.description } end
 		end
 	end
 end
 dps()
+table.sort(behindSetting, function(a, b) return a.name < b.name end)
 table.sort(candidates, function(a, b) return a.dpsPercentIfAdded > b.dpsPercentIfAdded end)
 
 -- PoB's data still contains supports that cannot be obtained in the live game (e.g. "Bleed I-IV").
@@ -442,6 +447,7 @@ C.emit({
 	bestCombination = fill,
 	currentSupports = strip(current, #current),
 	bestToAdd = strip(verified, top),
+	behindSetting = behindSetting,
 	bestSwaps = strip(swaps, top),
 	unverifiedAvailability = strip(unverified, math.min(top, 4)),
 	evaluatedCandidates = evaluated,

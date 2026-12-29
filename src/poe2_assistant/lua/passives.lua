@@ -160,6 +160,122 @@ local function isCandidate(node, unread)
 		and (node.type == "Normal" or node.type == "Notable" or node.type == "Keystone")
 end
 
+-- Passives for Ambush, Darkness, Stealth and Shades, which PoB leaves out. Rated for ONE Hit of the main skill that
+-- Ambushes with full Darkness, compared with the same Hit today: never comparable with a DPS value. The lines PoB drops go
+-- in as plain modifiers of an extra node. nil for a build that has none of this
+local ambushRater
+do
+	local WORDS = { "ambush", "darkness", "stealth", "high alert", "shade" }
+	local c = data.gameConstants
+	local function darknessOf(lines)
+		local maximum, effect = 0, 0
+		for _, l in ipairs(lines) do
+			maximum = maximum + (tonumber(l:match("^%+(%d+) to Maximum Darkness$")) or 0)
+			effect = effect + (tonumber(l:match("consuming (%d+)%% increased amount of Darkness")) or 0)
+		end
+		return maximum, effect
+	end
+	local function extraNode(lines)
+		local list = new("ModList"):ModList()
+		for _, l in ipairs(lines) do
+			local mods, extra = modLib.parseMod(l)
+			if mods and not extra then for _, m in ipairs(mods) do list:AddMod(m) end end
+		end
+		return { id = -1, type = "Notable", dn = "Ambush", sd = {}, modList = list }
+	end
+	local uses, traps, bargain = false, false, 0
+	for _, g in ipairs(C.skillGroups()) do
+		for _, inst in ipairs(build.skillsTab.socketGroupList[g.index].gemList or {}) do
+			local ge = inst.enabled ~= false and inst.gemData and inst.gemData.grantedEffect
+			local text = ge and (ge.description or ""):lower() or ""
+			if text:find("stealth", 1, true) or text:find("darkness", 1, true) then uses = true end
+			if text:find("%f[%a]traps?%f[%A]") then traps = true end
+			for _, set in ipairs(ge and ge.statSets or {}) do
+				bargain = math.max(bargain, C.gemStats(set, inst.level)["skill_buff_grants_skills_count_as_consuming_darkness_amount_+%"] or 0)
+			end
+		end
+	end
+	-- withoutGranted: the worn anoint is taken off for the comparison; plus(nodes): the calculation with these nodes added
+	function ambushRater(withoutGranted, plus)
+		if not uses then return nil end
+		local ambush, alert = C.ambushLines(withoutGranted)
+		local maxNow, effectNow = darknessOf(C.buildLines(withoutGranted))
+		maxNow, effectNow = maxNow + c.BaseMaximumDarkness, effectNow + bargain
+		local function more(maximum, effect) return 1 + maximum * c.BaseMoreDamagePerDarkness / 100 * (1 + effect / 100) end
+		local function hit(nodes, lines, onAlert)
+			local all = { unpack(ambush) }
+			for _, l in ipairs(onAlert and alert or {}) do all[#all + 1] = l end
+			for _, l in ipairs(lines) do all[#all + 1] = l end
+			local set = { [extraNode(all)] = true }
+			for n in pairs(nodes) do set[n] = true end
+			return measure(plus(set)).dps
+		end
+		local before = {}
+		-- nodes: what is added (the path); target: the passive itself. nil if it has nothing to do with these mechanics
+		return function(target, nodes)
+			local about, own, text = false, false, {}
+			for _, l in ipairs(target.sd or {}) do
+				if not traps and l:find("^Traps ") then return nil end
+				local maximum, effect = darknessOf({ l })
+				own = own or C.ambushLine(l) ~= nil or maximum > 0 or effect > 0
+				for _, w in ipairs(WORDS) do if l:lower():find(w, 1, true) then about = true end end
+			end
+			if not about then return nil end
+			if not own then  -- nothing of its own to rate: a gain would only come from the path
+				local r = describe(target)
+				r.id, r.ambushPercent, r.notRated = target.id, 0, target.sd
+				return r
+			end
+			local lines, onAlert, sd = {}, false, {}
+			for n in pairs(nodes) do
+				for i, l in ipairs(n.sd or {}) do
+					local kind, plain = C.ambushLine(l)
+					sd[#sd + 1] = l
+					if kind then
+						lines[#lines + 1] = plain
+						onAlert = onAlert or kind == "alert"
+					elseif n == target and not l:find("Maximum Darkness$") and not l:find("increased amount of Darkness", 1, true) then
+						local mod = n.mods and n.mods[i]
+						if not mod or not mod.list or mod.extra or #mod.list == 0 then text[#text + 1] = l end
+					end
+				end
+			end
+			before[onAlert] = before[onAlert] or hit({}, {}, onAlert)
+			local maximum, effect = darknessOf(sd)
+			local ratio = before[onAlert] > 0 and hit(nodes, lines, onAlert) / before[onAlert] or 1
+			local r = describe(target)
+			r.id = target.id
+			r.ambushPercent = round((ratio * more(maxNow + maximum, effectNow + effect) / more(maxNow, effectNow) - 1) * 100)
+			r.onlyHighAlert = onAlert or nil
+			r.notRated = #text > 0 and text or nil
+			return r
+		end, { darkness = maxNow, effect = effectNow }
+	end
+end
+
+-- The best first, one per name and text; those without a number come last, as text only
+local function ambushList(all, top)
+	table.sort(all, function(a, b)
+		if a.perPoint ~= b.perPoint then return a.perPoint > b.perPoint end
+		if a.points ~= b.points then return (a.points or 99) < (b.points or 99) end
+		if a.name ~= b.name then return a.name < b.name end
+		return a.id < b.id
+	end)
+	local rated, texts, seen = {}, {}, {}
+	for _, r in ipairs(all) do
+		local key = r.name .. "|" .. table.concat(r.stats or {}, "|")
+		if not seen[key] then
+			seen[key] = true
+			if r.ambushPercent > 0 then
+				if #rated < top then rated[#rated + 1] = r end
+			elseif r.notRated and #texts < top then
+				texts[#texts + 1] = r
+			end
+		end
+	end
+	return rated, texts
+end
+
 local function pathOverride(node)
 	local set = {}
 	for _, p in ipairs(node.path) do set[p] = true end
@@ -209,6 +325,26 @@ if mode == "suggest" then
 	result.evaluated = #all
 	result.bestForDamage = best("dpsPercentPerPoint")
 	result.bestForDefence = best("ehpPercentPerPoint")
+	local rate, now = ambushRater(false, function(nodes) return { addNodes = nodes } end)
+	if rate then
+		local found, done = {}, {}
+		for _, node in pairs(build.spec.nodes) do
+			local key = (node.dn or "") .. "|" .. table.concat(node.sd or {}, "|") .. "|" .. tostring(node.pathDist)
+			if isCandidate(node, true) and node.pathDist <= maxPoints and not done[key] then
+				done[key] = true
+				local r = rate(node, pathOverride(node).addNodes)
+				if r then
+					r.points, r.ids = node.pathDist, {}
+					for _, p in ipairs(node.path) do r.ids[#r.ids + 1] = p.id end
+					r.attributeNodesOnPath, r.via = pathInfo(node)
+					r.perPoint = round(r.ambushPercent / r.points)
+					found[#found + 1] = r
+				end
+			end
+		end
+		result.ambush = { now = now }
+		result.ambush.rated, result.ambush.textOnly = ambushList(found, top)
+	end
 elseif mode == "power" then
 	-- Heat map: gain per point of every reachable node (path included), compact for the tree view
 	local maxPoints = tonumber(POBTOOL_ARGS[3]) or 4
@@ -579,7 +715,8 @@ elseif mode == "anoint" then
 		local short = type(name) == "string" and not name:find("^Ancient") and name:match("Liquid (%a+)$")
 		if short then emotions[short] = name end
 	end
-	local all = {}
+	local all, found = {}, {}
+	local rate, now = ambushRater(true, with)
 	for id, treeNode in pairs(build.spec.tree.nodes) do
 		local node = build.spec.nodes[id] or treeNode
 		local isWorn = worn and node.dn and node.dn:lower() == worn:lower()
@@ -599,6 +736,11 @@ elseif mode == "anoint" then
 			r.points = node.pathDist and node.pathDist < 1000 and node.pathDist or nil  -- to allocate it in the tree instead
 			r.emotions = {}
 			for i, e in ipairs(treeNode.recipe) do r.emotions[i] = emotions[e] or e end
+			local a = rate and rate(node, { [node] = true })
+			if a then
+				a.emotions, a.worn, a.perPoint = r.emotions, r.worn, a.ambushPercent
+				found[#found + 1] = a
+			end
 			all[#all + 1] = r
 		end
 	end
@@ -615,6 +757,10 @@ elseif mode == "anoint" then
 		return res
 	end
 	for _, r in ipairs(all) do if r.worn then result.worn = r end end
+	if rate then
+		result.ambush = { now = now }
+		result.ambush.rated, result.ambush.textOnly = ambushList(found, 6)
+	end
 	result.wornName = worn
 	result.evaluated = #all
 	result.bestForDamage = best(function(r) return r.dpsPercent end)

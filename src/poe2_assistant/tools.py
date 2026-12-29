@@ -1081,6 +1081,27 @@ def _passive_entry(n: dict, mana_now: dict | None = None) -> dict:
     return out
 
 
+def ambush_choices(r: dict, distance: bool) -> dict:
+    """Passives for Ambush, Darkness, Stealth and Shades, in their own list: another scale than PoB's DPS."""
+    a = r.get("ambush") or {}
+    if not a.get("rated") and not a.get("textOnly"):
+        return {}
+
+    def where(n: dict) -> str:
+        return f" ({n['points']} point{'s' if n['points'] != 1 else ''})" if distance else ""
+
+    def more(n: dict) -> dict:
+        return {"stats": n.get("stats") or [], **({"path_through": n["via"]} if n.get("via") else {}),
+                **({"distilled_emotions": n["emotions"]} if n.get("emotions") else {})}
+    return {"for_ambush_and_darkness": {
+        "rated": [{"summary": f"{n['name']}{where(n)}: {n['ambushPercent']:+.1f} % for one Ambush Hit of {r.get('mainSkill')} with full Darkness"
+                              + (", only against an enemy on High Alert" if n.get("onlyHighAlert") else ""), **more(n),
+                   **({"not_in_the_number": n["notRated"]} if n.get("notRated") else {})} for n in a.get("rated") or []],
+        "without_a_number": [{"name": n["name"] + where(n), **more(n)} for n in a.get("textOnly") or []],
+        "note": "own estimate, NOT Path of Building, which counts 0 for these lines. The percentage holds for an Ambush Hit only, so never rank it "
+                "against a DPS value; how much the whole fight gains is answered by simulate_fight with add_passives."}}
+
+
 def condense_anoints(r: dict) -> dict:
     """The notables worth anointing on the amulet, with what they cost in distilled emotions."""
     if "error" in r:
@@ -1097,8 +1118,10 @@ def condense_anoints(r: dict) -> dict:
         "best_for_damage": [entry(n) for n in (r.get("bestForDamage") or [])[:5]],
         "best_for_defence": [entry(n) for n in (r.get("bestForDefence") or [])[:5]],
         "best_for_both": [entry(n) for n in (r.get("bestForBoth") or [])[:3]],
+        **ambush_choices(r, distance=False),
         "note": "Compared with the amulet without an anoint; a new anoint replaces the old one. Notables that only help Ambush, Darkness, "
-                "Shades or Stealth show 0 % here because PoB does not calculate them. The tool knows no prices of the emotions.",
+                "Shades or Stealth are missing in the best_for lists because PoB does not calculate them; for a build that uses these mechanics "
+                "for_ambush_and_darkness has them. The tool knows no prices of the emotions.",
     }
 
 
@@ -1126,6 +1149,7 @@ def condense_passives(r: dict) -> dict:
         "max_points_per_suggestion": r.get("maxPoints"),
         "best_for_damage": [_passive_entry(n, r.get("manaNow")) for n in r.get("bestForDamage") or []],
         "best_for_defence": [_passive_entry(n, r.get("manaNow")) for n in r.get("bestForDefence") or []],
+        **ambush_choices(r, distance=True),
         "note": r.get("note"),
     }
 
@@ -1155,6 +1179,12 @@ def _usage_warning(c: dict) -> str:
         return ""
     return (f" [UPPER BOUND: this support has a usage condition that PoB does not model; it counts the bonus "
             f"as if always active. Gem text: {c['usageCondition']}]")
+
+
+def _setting_off(c: dict) -> str:
+    """A support whose bonus hangs on a setting in PoB's Configuration that is off: its 0 % means 'not counted'."""
+    return (f" [NOT COUNTED: PoB only applies its bonus with {' and '.join(repr(x) for x in c['settingOff'])} ticked in the Configuration, "
+            "and that is off. Say so instead of calling the support useless]" if c.get("settingOff") else "")
 
 
 def condense_utility_supports(r: dict) -> dict:
@@ -1217,6 +1247,7 @@ def condense_gems(r: dict, mana_regen: float | None = None, supports_per_skill: 
                              + (" - adds no damage in PoB" if abs(s['dpsPercentIfRemoved']) < 0.05 else "")
                              + (f" - PoB does NOT calculate part of it ({_not_calculated(s['notCalculated'])}), so this value "
                                 "is incomplete; never suggest removing it for damage alone" if s.get("notCalculated") else "")
+                             + _setting_off(s)
                              for s in r.get("currentSupports") or []],
         "best_swaps": [f"Replace {s['remove']} with {s['add']} (tier {s['tier']}): DPS {s['dpsPercent']:+.1f} %{mana(s)}"
                        + (f" - but {s['remove']} also does what PoB does not calculate ({_not_calculated(s['removedNotCalculated'])}): "
@@ -1239,6 +1270,8 @@ def condense_gems(r: dict, mana_regen: float | None = None, supports_per_skill: 
             "support_sockets_note": "PoB does not know how many support sockets a skill gem has; the number of "
                                     "supports in use is only a lower bound."} if supports_per_skill else {}),
         "best_to_add": [add_line(c) for c in r.get("bestToAdd") or []],
+        **({"not_rated_setting_is_off": [f"{c['name']} (tier {c['tier']}){_setting_off(c)}" for c in r["behindSetting"]]}
+           if r.get("behindSetting") else {}),
         "unverified_availability": [f"{c['name']}: DPS {c['dpsPercentIfAdded']:+.1f} % if added"
                                     for c in r.get("unverifiedAvailability") or []],
         "note": "Gems in unverified_availability have no gem tier in PoB's data. Some no longer exist in the live game "
@@ -1605,6 +1638,10 @@ class Toolbox:
             if name == "look_up_mechanic":
                 texts, query = knowledge.game_text(self.pob_path), str(args.get("query") or "")
                 r = with_passive_hint(knowledge.lookup(knowledge.load(), texts, query), texts, query)
+                if re.search(r"empower|malice", query, re.I):  # worth nothing without a source: say whether this build has one
+                    sources = analysis.Facts(pob.analyse(self.pob_path, self.build_xml, config=self.config), texts).empowerers
+                    r = {"in_this_build": "Empowers attacks: " + ", ".join(dict.fromkeys(sources)) if sources else
+                         "Nothing in this build Empowers attacks, so lines about Empowered Attacks do nothing here.", **r}
                 return json.dumps(r, ensure_ascii=False)
             if name == "estimate_mechanic":
                 r = estimates.estimate(knowledge.game_text(self.pob_path), str(args.get("kind") or ""), args)
@@ -1614,7 +1651,7 @@ class Toolbox:
                 z = pob.supports_without_damage(self.pob_path, self.build_xml, config=self.config)
                 w["supports_without_damage_effect"] = [f"{x['support']} in {x['skill']}"
                                                      + (f" (does what PoB does not calculate: {_not_calculated(x['notCalculated'])})"
-                                                        if x.get("notCalculated") else "")
+                                                        if x.get("notCalculated") else "") + _setting_off(x)
                                                      for x in z.get("supportsWithoutDamage") or []]
                 w["supports_note"] = ("These supports add no damage in PoB. They may still do something PoB does not "
                                       "count; check with gem_options for that skill before replacing them.")

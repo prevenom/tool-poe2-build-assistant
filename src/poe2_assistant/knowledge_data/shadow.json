@@ -1,7 +1,7 @@
 {
  "class": "Shadow",
  "game_version": "1.0.1",
- "checked_on": "2026-12-27",
+ "checked_on": "2026-12-29",
  "statuses": {
   "documented": "follows from game data or the game's own text",
   "tested": "measured in game",
@@ -59,14 +59,20 @@
   "gem:Excision": "8eddbe09be30",
   "gem:Grim Bargain": "65d0940663c2",
   "gem:Impale": "3cbfa8ae304f",
+  "gem:Infernal Cry": "b9ce4ed4c162",
   "gem:Into The Shadows": "27923d9d647c",
   "gem:Jagged Edge": "2e2e56e3c870",
   "gem:Multitrap": "b3fe9e415fed",
   "gem:Null Trap": "e87e9603efbd",
   "gem:Pestilent Volley": "3c0f443475fa",
+  "gem:Primal Bounty": "f3e5b7e13190",
+  "gem:Retreat I": "965366f8ec72",
+  "gem:Retreat II": "5497ea9f3e5b",
+  "gem:Retreat III": "d22622f7315e",
   "gem:Shadow Assault": "7415c7841302",
   "gem:Shadow Extraction": "c163410f2713",
   "gem:Shroud": "e33fd95f2879",
+  "gem:Temper Weapon": "21735dedc943",
   "gem:Viper Strike": "f3125f227e4c",
   "gem:Viper's Bite": "390b7baaca38",
   "gem:Whirling Blades": "3f4df8ad5335",
@@ -1526,6 +1532,177 @@
     "node:Expert Planning",
     "node:Perfect Crime"
    ]
+  },
+  {
+   "id": "empowered",
+   "title": "Empowered Attacks",
+   "aliases": [
+    "empowered",
+    "empower",
+    "empowered attack",
+    "empowered skill",
+    "weapon mastery: malice",
+    "exerted"
+   ],
+   "effect": "A skill is only Empowered while another skill or effect Empowers it; no attack is Empowered by itself. Being Empowered does nothing alone: it switches on the bonus of the skill that Empowers and every line that says 'Empowered Attacks'.",
+   "formula": "",
+   "conditions": [
+    "The effect has a limited number of uses, e.g. the next 5 Melee Attacks",
+    "Skills that Empower Spells (Unleash, Mana Tempest) do nothing for attacks"
+   ],
+   "fed_by": [
+    "Viper Strike: Ambushing an enemy Empowers the next 5 Melee Attacks",
+    "Warcries such as Infernal Cry and Intimidate: one Attack per 10 enemy Power in range",
+    "Temper Weapon: up to 12 Attacks",
+    "Primal Bounty: the next Projectile Skill",
+    "Boosted Attacks, e.g. Ancestrally Boosted, count as Empowered"
+   ],
+   "feeds": [
+    "Lines with 'Empowered Attacks'",
+    "Coin Weapon Mastery: Malice (Hits with Empowered Attacks Impale)"
+   ],
+   "conflicts": [
+    "Without a source in the build every 'Empowered Attacks' line is worth nothing",
+    "Hits that Impale cannot extract Impales, so Malice works against a skill that should extract"
+   ],
+   "pob": "part",
+   "pob_note": "'Empowered Attacks deal N % increased Damage' counts only with 'Is the skill Empowered?' ticked in the Configuration. 'Hits with Empowered Attacks Impale' is not read at all.",
+   "status": "documented",
+   "open_questions": [
+    "Whether Shade copies of an Empowered attack are Empowered too"
+   ],
+   "sources": [
+    "game data (via Path of Building): gem texts and coin modifiers",
+    "poe2db.tw keyword page Empowered Skills"
+   ],
+   "anchors": [
+    "gem:Viper Strike",
+    "gem:Infernal Cry",
+    "gem:Temper Weapon",
+    "gem:Primal Bounty"
+   ]
+  },
+  {
+   "id": "retreat",
+   "title": "Retreat",
+   "aliases": [
+    "retreat i",
+    "retreat ii",
+    "retreat iii",
+    "rückzug"
+   ],
+   "effect": "Support for skills that create Projectiles: more damage with Projectiles after a damaging Melee Hit, but the supported skill deals no Melee damage any more.",
+   "formula": "Retreat I: 20 % more, Retreat II: 25 % more (Melee Hit in the last 8 seconds). Retreat III: 35 % more (Melee Hit Recently, so in the last 4 seconds). Each multiplies the mana cost by 1.2.",
+   "conditions": [
+    "You must keep hitting in melee with another skill",
+    "Only the Projectile damage of the supported skill gains"
+   ],
+   "fed_by": [
+    "Any damaging Melee Hit, e.g. Shadow Assault or Blade of Night"
+   ],
+   "feeds": [
+    "Projectile skills between melee Hits, e.g. Ethereal Knives"
+   ],
+   "conflicts": [
+    "Never on a skill whose damage is Melee: that part drops to 0"
+   ],
+   "pob": "yes",
+   "pob_note": "Only with 'Have you Melee Hit Recently?' ticked in the Configuration. It is off by default, and then the support shows 0 % or less. PoB uses the same switch for the 8 seconds of Retreat I and II.",
+   "status": "documented",
+   "open_questions": [],
+   "sources": [
+    "game data (via Path of Building): gem texts and values"
+   ],
+   "anchors": [
+    "gem:Retreat I",
+    "gem:Retreat II",
+    "gem:Retreat III"
+   ]
+  },
+  {
+   "id": "expedition_boons",
+   "title": "Expedition boons",
+   "aliases": [
+    "expedition",
+    "medved",
+    "uhtred",
+    "vorana",
+    "medved's boon",
+    "uhtred's boon",
+    "vorana's boon",
+    "kalguuran boon"
+   ],
+   "effect": "Permanent bonuses for the character from the endgame Expedition. Medved's Boon: 5 % increased maximum Life and Mana. Uhtred's Boon: +10 Spirit. Vorana's Boon: +5 % to all Elemental Resistances.",
+   "formula": "",
+   "conditions": [
+    "From an Expedition Remnant with ten rune slots, area level 78 or higher",
+    "The boon is an item: it counts only after you use it"
+   ],
+   "fed_by": [
+    "Endgame Expedition encounters"
+   ],
+   "feeds": [
+    "Maximum Life and Mana, Spirit, resistances"
+   ],
+   "conflicts": [],
+   "pob": "part",
+   "pob_note": "Not in PoB's own quest list. This tool adds them once they are ticked in the Quests view; not ticked, they are not counted.",
+   "status": "documented",
+   "open_questions": [
+    "Whether a boon can be used more than once per character",
+    "Uhtred's and Vorana's way to get them rests on one guide"
+   ],
+   "sources": [
+    "poe2db.tw data page Medved's Boon",
+    "guide on allthings.how (December 2026)"
+   ],
+   "anchors": []
+  },
+  {
+   "id": "reforging",
+   "title": "Reforging and Forgemarks",
+   "aliases": [
+    "reforging bench",
+    "reforging",
+    "reforge",
+    "forgemark",
+    "bloodmark",
+    "umschmieden",
+    "sanguar",
+    "crimson iron",
+    "scarlet hide",
+    "vermilion gold",
+    "raw bloodstone",
+    "bloodvial"
+   ],
+   "effect": "A Forgemark replaces a modifier of your choice with an unfinished one. Reforging the item at the Reforging Bench turns it into a random new Fractured Modifier from the pool that item can have. The bench also turns three equal currency items, e.g. Runes or Distilled Emotions, into one of the next tier.",
+   "formula": "Material by item: Iron = weapon or quiver, Hide = armour or belt, Gold = amulet or ring, Raw Bloodstone = jewel. Normal (Crimson Iron, Scarlet Hide, Vermilion Gold): item level 64 at most. Greater (Sanguine Iron, Incurable Hide, Auric Gold): the new modifier has at least modifier level 35. Perfect (Sovereign Iron, Undying Hide, Eternal Gold): at least 50.",
+   "conditions": [
+    "Any number of Forgemarks on one item, but only one Bloodmark",
+    "No Forgemark on an item that already has a Fractured Modifier: after reforging one you cannot mark it again, so set all marks first",
+    "The limits of Greater and Perfect are modifier levels, not item levels",
+    "Bloodvials put a Bloodmark in place of a suffix; it becomes a special Bloodforged Modifier",
+    "Sanguar Thread, Oil and Resin raise the tier of a modifier by 1 instead, only on items up to item level 35"
+   ],
+   "fed_by": [],
+   "feeds": [
+    "Replacing one bad modifier on an otherwise good item"
+   ],
+   "conflicts": [
+    "The replaced modifier is gone and the new one is random"
+   ],
+   "pob": "no",
+   "pob_note": "PoB only calculates the finished item.",
+   "status": "documented",
+   "open_questions": [
+    "Whether the item must be rare",
+    "Whether other crafting is still possible afterwards",
+    "Whether an item with only an upgraded tier can be marked again"
+   ],
+   "sources": [
+    "poe2db.tw item texts and keyword pages Forgemarks, Bloodmarks, Upgrading Forgemarks"
+   ],
+   "anchors": []
   }
  ]
 }

@@ -592,6 +592,85 @@ function M.grantedNodes()
 	return out
 end
 
+-- Stats of a gem's stat set at a level, for what PoB itself does not use
+function M.gemStats(statSet, level)
+	local res, row = {}, statSet.levels and statSet.levels[level]
+	for _, cs in ipairs(statSet.constantStats or {}) do res[cs[1]] = cs[2] end
+	for i, st in ipairs(statSet.stats or {}) do res[st] = row and type(row[i]) == "number" and row[i] or 1 end
+	return res
+end
+
+-- What PoB drops, as a plain modifier it can calculate: "15% increased Damage with Ambushing Skills" -> "15% increased
+-- Attack Damage". Returns "ambush" or "alert" (only against High Alert Enemies) and the plain line
+function M.ambushLine(text)
+	local dmg = text:match("^(%d+)%% increased Damage with Ambushing Skills$")
+	local crit = text:match("^(%d+)%% increased Critical Hit [Cc]hance with Ambushing Skills$")
+	local bonus = text:match("^(%d+)%% increased Critical Damage Bonus with Ambushing Skills$")
+	if dmg then return "ambush", dmg .. "% increased Attack Damage" end
+	if crit then return "ambush", crit .. "% increased Critical Hit Chance for Attacks" end
+	if bonus then return "ambush", bonus .. "% increased Critical Damage Bonus for Attack Damage" end
+	dmg = text:match("^(%d+)%% increased Damage against High Alert Enemies$")
+	bonus = text:match("^(%d+)%% increased Critical Damage Bonus against High Alert Enemies$")
+	if dmg then return "alert", dmg .. "% increased Attack Damage" end
+	if bonus then return "alert", bonus .. "% increased Critical Damage Bonus for Attack Damage" end
+end
+
+-- Every line of the build's passives and items as text; without the notables an amulet allocates if wanted
+function M.buildLines(withoutGranted)
+	local out = {}
+	for _, node in pairs(build.spec.allocNodes) do
+		for _, text in ipairs(node.sd or {}) do out[#out + 1] = text end
+	end
+	for _, node in ipairs(withoutGranted and {} or M.grantedNodes()) do
+		for _, text in ipairs(node.sd or {}) do out[#out + 1] = text end
+	end
+	for _, slot in ipairs(build.itemsTab.orderedSlots) do
+		local item = M.equipped(slot.slotName)
+		for _, list in ipairs(item and { "enchantModLines", "runeModLines", "implicitModLines", "explicitModLines" } or {}) do
+			for _, ml in ipairs(item[list] or {}) do
+				out[#out + 1] = ml.range and itemLib.applyRange(ml.line, ml.range, ml.valueScalar) or ml.line
+			end
+		end
+	end
+	return out
+end
+
+-- The build's Ambush and High Alert lines as plain modifiers, and the Ambush lines that have no such form
+function M.ambushLines(withoutGranted)
+	local ambush, alert, unused = {}, {}, {}
+	for _, text in ipairs(M.buildLines(withoutGranted)) do
+		local kind, plain = M.ambushLine(text)
+		if kind then table.insert(kind == "ambush" and ambush or alert, plain)
+		elseif text:lower():find("ambush", 1, true) then unused[#unused + 1] = text end
+	end
+	return ambush, alert, unused
+end
+
+-- PoB settings a support's bonus needs that are switched off, e.g. "Have you Melee Hit Recently?" for Retreat:
+-- without them PoB counts nothing, which is not the same as the support being useless
+function M.offConditions(grantedEffect)
+	local out, seen, input = {}, {}, build.configTab.input
+	local ok, options = pcall(require, "Modules.ConfigOptions")
+	for _, set in ipairs(ok and grantedEffect and grantedEffect.statSets or {}) do
+		for _, mods in pairs(set.statMap or {}) do
+			for _, m in ipairs(mods) do
+				for _, tag in ipairs(type(m) == "table" and m or {}) do
+					if tag.type == "Condition" and tag.var and not tag.neg and not seen[tag.var] then
+						seen[tag.var] = true
+						for _, o in ipairs(options) do
+							if o.type == "check" and o.label and o.var == "condition" .. tag.var and not input[o.var] then
+								out[#out + 1] = o.label:gsub("%^x%x%x%x%x%x%x", ""):gsub("%^%d", "")
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	table.sort(out)
+	return #out > 0 and out or nil
+end
+
 -- Puts an item (its text in a file) into a slot of the loaded build, for calculations that need the whole build.
 -- Without a file nothing changes. As in compare_item.lua, an item without a quality line has none.
 function M.wear(path, slotName)

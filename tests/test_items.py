@@ -469,6 +469,23 @@ class AnointsAndSockets(unittest.TestCase):
         self.assertEqual(r["damage_jewel"], "Ruby: 10% increased Attack Damage")
         self.assertEqual(condense_sockets({"sockets": []}), {})
 
+    def test_ambush_list_is_kept_apart_from_dps(self):
+        ambush = {"rated": [{"name": "Maximum Darkness", "points": 1, "ambushPercent": 3.7, "stats": ["+3 to Maximum Darkness"]}],
+                  "textOnly": [{"name": "Shade Life", "points": 1, "stats": ["Shades have 15% increased maximum Life"]}]}
+        r = condense_passives({"mainSkill": "Stab", "ambush": ambush})
+        self.assertEqual(r["best_for_damage"], [])
+        own = r["for_ambush_and_darkness"]
+        self.assertEqual(own["rated"][0]["summary"], "Maximum Darkness (1 point): +3.7 % for one Ambush Hit of Stab with full Darkness")
+        self.assertEqual(own["without_a_number"][0]["name"], "Shade Life (1 point)")
+        self.assertNotIn("for_ambush_and_darkness", condense_passives({"mainSkill": "Stab"}))
+
+    def test_support_behind_a_setting_is_not_called_useless(self):
+        off = {"name": "Retreat III", "tier": 3, "settingOff": ["Have you Melee Hit Recently?"]}
+        r = condense_gems({"skill": "Knives", "dps": 100, "behindSetting": [off], "currentSupports": [{**off, "dpsPercentIfRemoved": 0}]})
+        for x in (r["current_supports"][0], r["not_rated_setting_is_off"][0]):
+            self.assertIn("NOT COUNTED", x)
+            self.assertIn("Have you Melee Hit Recently?", x)
+
     def test_weak_spots(self):
         r = weak_spots({"level": 80, "amuletWithoutAnoint": True, "freeJewelSockets": [0, 1, 3]})
         self.assertIn("anoint_options", r["amulet_without_anoint"])

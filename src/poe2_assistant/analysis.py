@@ -13,7 +13,7 @@ CLASSES = ("Shadow",)
 # What a line is about: (pattern, name). A line PoB ignores is only worth something if the build uses that mechanic
 MECHANICS = (("ambush", r"ambush"), ("darkness", r"darkness"), ("shades", r"\bshades?\b"), ("impale", r"impale"), ("poison", r"poison|necrotic"),
              ("bleeding", r"bleed"), ("traps", r"\btraps?\b|hazard|detonator"), ("stealth", r"stealth"), ("blind", r"\bblind"),
-             ("immobilise", r"immobilis"), ("marks", r"\bmarks?\b"))
+             ("immobilise", r"immobilis"), ("empowered", r"\bempowered (attack|slam|skill)"), ("marks", r"\bmarks?\b"))
 CONDITION = re.compile(r"\b(while|when|if|against|recently|on kill|killed|per )\b", re.I)
 ALWAYS_ON = re.compile(r"on Full Life|haven't|High Alert|not been Hit", re.I)  # states a player often is not in
 OFFENCE = re.compile(r"damage|cast speed|attack speed|critical|accuracy|penetrat|spell|projectile|magnitude|minion|level of all", re.I)
@@ -112,6 +112,14 @@ class Facts:
         return out + [x["source"] for x in self.lines if re.search(r"(chance to Poison|Hits inflict Poison|always Poison)", x["text"]) and "Companion" not in x["text"]]
 
     @property
+    def empowerers(self) -> list[str]:
+        """What Empowers attacks here (entry "empowered"). Skills that Empower only Spells do not count."""
+        found = [s["name"] for s in self.skills if re.search(r"\bempower(s|ing)\b[^.]*\b(attacks?|slams?|projectile skill)\b", s["gem"].get("text") or "", re.I)]
+        found += [g for s in self.skills for g in s["supports"] if re.search(r"\bboosted\b", next(
+            (x.get("text") or "" for x in self.text["gems"] if x["support"] and x["name"] == g), ""), re.I)]
+        return found + [x["source"] for x in self.lines if "count as Empowered" in x["text"]]
+
+    @property
     def bleeders(self) -> list[dict]:
         return [x for x in self.lines if re.search(r"inflict Bleeding|cause Bleeding", x["text"])]
 
@@ -146,6 +154,8 @@ class Facts:
             used.add("immobilise")
         if any("Mark" in (s["gem"].get("tags") or "") for s in self.skills):
             used.add("marks")
+        if self.empowerers:
+            used.add("empowered")
         return used
 
 
@@ -391,6 +401,8 @@ def wasted(f: Facts) -> dict:
         if w and w.get("dps", 0) > 0 and ALWAYS_ON.search(text):
             assumed.append(f"{where}: {w['dps']:g} % of the damage hangs on '{' '.join(text.split())}'")
         entry = f"{' '.join(text.split())} [{where}]"
+        if "empowered" in about and "empowered" not in f.used:
+            about = ["empowered"]  # whatever else the line gives, it only works on an Empowered attack
         if about and not set(about) & f.used:
             unused.append(f"{entry}: needs {_join(about)}")
         elif pob != "yes":

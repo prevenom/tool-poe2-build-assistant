@@ -1204,13 +1204,23 @@ async function loadExtras() {
     if (S.view === "tree") renderInspector();
   }
 }
+// Passives PoB rates with 0: their gain holds for one Ambush hit only, so they never share a list with DPS values
+function ambushHtml(r, rowOf) {
+  const a = r?.ambush; if (S.focus !== "damage" || !a || !(a.rated?.length || a.textOnly?.length)) return "";
+  return `<h3>${t("For Ambush and Darkness")}</h3>` + (a.rated || []).slice(0, 5).map((n) => rowOf(n, pct(n.ambushPercent),
+      (n.onlyHighAlert ? `<div class="cond">${t("Only against an enemy on High Alert.")}</div>` : "") + (n.notRated ? `<div class="cond">${esc(t("Not in the number: {lines}", { lines: n.notRated.join("; ") }))}</div>` : ""))).join("") +
+    (a.textOnly || []).slice(0, 4).map((n) => rowOf(n, "?", `<div>${esc(n.stats.join("; "))}</div>`)).join("") +
+    `<div class="note">${esc(t("Own estimate for one Ambush hit of {skill} with full Darkness ({n}), not Path of Building's DPS. Do not compare it with the lists above. ? = no number possible.", { skill: r.mainSkill, n: a.now.darkness }))}</div>`;
+}
 function extrasHtml() {
   const x = S.extras; if (!x || S.focus === "none") return "";
   const def = S.focus === "defence", busy = `<div class="busy-line"><span class="dot busy"></span>${t("Calculating…")}</div>`;
   const list = (r, rows) => r.busy ? busy : r.error ? `<div class="err">${esc(r.error)}</div>` : rows();
   const row = (id, name, gain, detail) => `<div class="sug" data-node="${id}" tabindex="0"><span class="i">◆</span><span class="n">${esc(name)}</span><span class="g">${pct(gain)}</span><span class="d">${detail}</span></div>`;
+  const gainRow = (id, name, gain, detail) => row(id, name, 0, detail).replace(/<span class="g">.*?<\/span>/, `<span class="g">${gain}</span>`);
+  const points = (n) => n === 1 ? t("{n} point", { n: 1 }) : t("{n} points ", { n }).trim();
   const key = def ? "defence" : "damage", j = x.sockets[key + "Jewel"];
-  return `<h3>${t("Free jewel sockets")}</h3>` + list(x.sockets, () => !(x.sockets.sockets || []).length || !j ? `<div class="empty">${t("None within 4 points.")}</div>`
+  return ambushHtml(S.ps, (n, gain, more) => gainRow(n.id, n.name, gain, points(n.points) + (n.via?.length ? esc(t(" · via {list}", { list: n.via.join(", ") })) : "") + more)) + `<h3>${t("Free jewel sockets")}</h3>` + list(x.sockets, () => !(x.sockets.sockets || []).length || !j ? `<div class="empty">${t("None within 4 points.")}</div>`
     : x.sockets.sockets.slice(0, 3).filter((s) => s[key]).map((s) => row(s.id, t("near {name}", { name: s.near }), def ? s[key].ehpPercent : s[key].dpsPercent,
         s.allocated ? t("allocated and empty") : s.points === 1 ? t("{n} point", { n: 1 }) : t("{n} points ", { n: s.points }).trim())).join("") +
       `<div class="note">${esc(t("With this rare jewel (three best modifiers, average rolls): {jewel}", { jewel: `${j.base}: ${j.lines.join(", ")}` }))}</div>`) +
@@ -1218,7 +1228,8 @@ function extrasHtml() {
         (x.anoints.worn ? ` (${pct(def ? x.anoints.worn.ehpPercent : x.anoints.worn.dpsPercent)})` : ""))}</div>` : "") +
       ((def ? x.anoints.bestForDefence : x.anoints.bestForDamage) || []).slice(0, 5).map((a) => row(a.id, a.name, def ? a.ehpPercent : a.dpsPercent,
         `${def ? "DPS" : "EHP"} ${pct(def ? a.dpsPercent : a.ehpPercent)} · ${esc(a.emotions.join(", "))}${condNotes(a)}`)).join("") +
-      `<div class="note">${t("Compared with the amulet without an anoint. Notables for Ambush, Darkness, Shades or Stealth are missing here: PoB does not calculate them.")}</div>`);
+      `<div class="note">${t("Compared with the amulet without an anoint. Notables for Ambush, Darkness, Shades or Stealth are missing here: PoB does not calculate them.")}</div>`) +
+    (x.anoints.ambush ? ambushHtml(x.anoints, (n, gain, more) => gainRow(n.id, n.name, gain, esc((n.emotions || []).join(", ")) + more)).replace(t("For Ambush and Darkness"), t("Anoints for Ambush and Darkness")) : "");
 }
 // Conditions PoB counts as always met (or never) for a passive; from passives.lua
 function condText(c) {

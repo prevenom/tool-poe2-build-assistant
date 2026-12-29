@@ -12,37 +12,7 @@ local cfg = build.configTab
 local set = cfg.configSets and cfg.configSets[cfg.activeConfigSetId]
 local TITLE = "Ambush (assistant)"
 
--- "15% increased Damage with Ambushing Skills" -> "15% increased Attack Damage", and what stays out
--- "30% increased Damage against High Alert Enemies": PoB drops this condition too
-local ambush, alert, unused = {}, {}, {}
-local function read(text)
-	local alertDmg = text:match("^(%d+)%% increased Damage against High Alert Enemies$")
-	local alertBonus = text:match("^(%d+)%% increased Critical Damage Bonus against High Alert Enemies$")
-	if alertDmg then alert[#alert + 1] = alertDmg .. "% increased Attack Damage" end
-	if alertBonus then alert[#alert + 1] = alertBonus .. "% increased Critical Damage Bonus for Attack Damage" end
-	if not text:lower():find("ambush", 1, true) then return end
-	local dmg = text:match("^(%d+)%% increased Damage with Ambushing Skills$")
-	local crit = text:match("^(%d+)%% increased Critical Hit [Cc]hance with Ambushing Skills$")
-	local bonus = text:match("^(%d+)%% increased Critical Damage Bonus with Ambushing Skills$")
-	if dmg then ambush[#ambush + 1] = dmg .. "% increased Attack Damage"
-	elseif crit then ambush[#ambush + 1] = crit .. "% increased Critical Hit Chance for Attacks"
-	elseif bonus then ambush[#ambush + 1] = bonus .. "% increased Critical Damage Bonus for Attack Damage"
-	else unused[#unused + 1] = text end
-end
-for _, node in pairs(build.spec.allocNodes) do
-	for _, text in ipairs(node.sd or {}) do read(text) end
-end
-for _, node in ipairs(C.grantedNodes()) do
-	for _, text in ipairs(node.sd or {}) do read(text) end
-end
-for _, slot in ipairs(build.itemsTab.orderedSlots) do
-	local item = C.equipped(slot.slotName)
-	for _, list in ipairs(item and { "enchantModLines", "runeModLines", "implicitModLines", "explicitModLines" } or {}) do
-		for _, ml in ipairs(item[list] or {}) do
-			read(ml.range and itemLib.applyRange(ml.line, ml.range, ml.valueScalar) or ml.line)
-		end
-	end
-end
+local ambush, alert, unused = C.ambushLines()
 local notParsed = {}
 for _, list in ipairs({ ambush, alert }) do
 	for _, l in ipairs(list) do
@@ -71,14 +41,6 @@ local function numbers(o)
 		stun = o.HeavyStunBuildupAvg or 0 }
 end
 
--- Stats of a stat set at the gem's level, for what PoB itself does not use
-local function gemStats(statSet, level)
-	local res, row = {}, statSet.levels and statSet.levels[level]
-	for _, cs in ipairs(statSet.constantStats or {}) do res[cs[1]] = cs[2] end
-	for i, st in ipairs(statSet.stats or {}) do res[st] = row and type(row[i]) == "number" and row[i] or 1 end
-	return res
-end
-
 -- One entry per skill, with every stat set of the skill itself and of the skills it brings along (Shade Dash)
 local skills = {}
 for _, g in ipairs(C.skillGroups()) do
@@ -92,7 +54,7 @@ for _, g in ipairs(C.skillGroups()) do
 				if not effect.support then
 					for i, statSet in ipairs(effect.statSets or {}) do
 						s.parts[#s.parts + 1] = { label = statSet.label, effect = effect, set = i, own = effect == gem.grantedEffect,
-							stats = gemStats(statSet, inst.level) }
+							stats = C.gemStats(statSet, inst.level) }
 					end
 				end
 			end
