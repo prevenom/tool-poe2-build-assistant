@@ -5,7 +5,7 @@ It runs entirely on your own machine: a local language model (via [Ollama](https
 does not calculate anything itself, it calls [Path of Building (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)
 as a tool. So the numbers always come from PoB, never from the model's memory.
 
-> Status: version 0.7.1. Build overview, character import, item comparison and crafting, passive points and respec, support gems, the upgrade plan and a browser UI with the passive tree work.
+> Status: version 0.7.1, with newer features on `main`. Build overview, character import, item comparison and crafting, passive points and respec, support gems, the upgrade plan and a browser UI with the passive tree work.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
@@ -87,7 +87,7 @@ User ── question / item text ──▶ agent.py ──▶ Ollama (language m
 | `src/poe2_assistant/web/` | Browser UI (plain HTML, CSS and JavaScript, no build step) |
 | `src/poe2_assistant/lua/` | Lua scripts that run inside PoB, e.g. `build_info.lua`, `compare_item.lua`, `craft.lua`, `passives.lua`, `gems.lua`, `tree.lua`, `jewels.lua`, `import.lua`; `common.lua` holds shared code (quest rewards, conditions) |
 | `docs/` | Technical documentation, e.g. [how to add a tool](docs/adding-a-tool.md) |
-| `AGENTS.md` | Instructions for AI agents (Claude Code, Codex, Cursor, Copilot and others): installing the tool, using its HTTP and Python API for a character, and working on the code. `CLAUDE.md` points to it |
+| `AGENTS.md` | Instructions for AI agents (Claude Code, Codex, Cursor, Copilot and others): installing the tool, using its HTTP and Python API for a character, which tool answers which question, and working on the code. `CLAUDE.md` points to it |
 | `tests/` | Tests that need neither PoB nor Ollama |
 | `config.example.toml` | Example configuration (contains no credentials) |
 
@@ -102,7 +102,7 @@ User ── question / item text ──▶ agent.py ──▶ Ollama (language m
 
 ## Setup
 
-Asking an AI agent to set it up or use it for you? Point it to [AGENTS.md](AGENTS.md): it has the installation without prompts, the full HTTP and Python API, and the rules the agent must follow.
+Asking an AI agent to set it up or use it for you? Point it to [AGENTS.md](AGENTS.md): it has the installation without prompts, the HTTP and Python API, which tool answers which question, and the rules the agent must follow.
 
 Windows 10 or 11. Everything is set up automatically; nothing else needs to be installed first.
 
@@ -203,7 +203,7 @@ poe2-assistant --ask "Summarise my build briefly."
 
 - **Minion builds:** for a minion skill, "damage" is the minions' DPS as PoB calculates it (the player's own is 0 there).
 - The list of **mechanics PoB does not calculate** (Ambush, Darkness, Stealth and others) names the ones known so far; most come from the Shadow's tree. For other classes, such effects are caught when PoB has no calculation for a gem's stat, and otherwise not: compare the numbers with the game. [What PoB calculates](docs/pob-coverage.md) has the full count.
-- The **knowledge base** covers the Shadow only. Its estimates are ranges in "weapon hits", not DPS, and most have not been measured in game.
+- The **knowledge base**, the build analysis and the simulated fight cover the Shadow only. Everything PoB calculates works for every class; [AGENTS.md](AGENTS.md#playing-another-class-than-the-shadow) says how an AI agent should work with another class. Its estimates are ranges in "weapon hits", not DPS, and most have not been measured in game.
 - **Passive suggestions** rate each node on its own (with its path); the gains of several suggestions are not simply additive.
 - Small **attribute nodes** on a path are counted without a stat, because in game you choose +5 Str, Dex or Int for each.
 - **Ascendancy points** are not part of the suggestions.
