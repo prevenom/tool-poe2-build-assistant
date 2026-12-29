@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from poe2_assistant.agent import extract_items  # noqa: E402
 from poe2_assistant.tools import (  # noqa: E402
-    condense_comparison, condense_gems, condense_overview, condense_passive_node, condense_passives, mana_fixes, socket_need)
+    condense_anoints, condense_comparison, condense_gems, condense_overview, condense_passive_node, condense_passives, condense_sockets, mana_fixes, socket_need, weak_spots)
 
 DAGGER = """Item Class: Daggers
 Rarity: Rare
@@ -77,6 +77,15 @@ class ExtractItems(unittest.TestCase):
         self.assertTrue(out["verdict"]["sell_check"])  # two top-tier modifiers, no gain for this build
         self.assertEqual(out["weakest_modifier"]["text"], "(c)")
         self.assertEqual(out["best_crafts"][0]["modifier"], "(d)")
+
+    def test_price_mods(self):
+        from poe2_assistant.tools import price_mods
+        mod = lambda line, tier, best=1: {"lines": [line], "tier": tier, "tiers": 8, "bestTier": best}  # noqa: E731
+        out = price_mods({"modifiers": [mod("+50 to Spirit", 4), mod("+95 to maximum Life", 8), mod("+45% to Fire Resistance", 1),
+                                        mod("+30% to Cold Resistance", 3, 3)]})
+        self.assertEqual([m["text"] for m in out["modifiers"]], ["+50 to Spirit", "+45% to Fire Resistance", "+30% to Cold Resistance"])
+        self.assertEqual([m["tier"] for m in out["tiers"]], [4, 8, 1, 3])
+        self.assertEqual(price_mods({"error": "x"}), {"modifiers": [], "tiers": []})
 
     def test_condense_respec_marks_unmodeled_nodes(self):
         from poe2_assistant.tools import condense_respec
@@ -277,6 +286,72 @@ class CondensePassives(unittest.TestCase):
         self.assertEqual(f["weighted_sum_defence"][0]["weight"], 1.0)
         self.assertEqual([x["stat"] for x in f["weighted_sum_damage"]], ["Adds # to # Physical Damage to Attacks"])
         self.assertIn("lacks mana", f["left_out_of_weights"][0])
+        self.assertNotIn("leech_warning", f)
+        # The only source of leech: a line of the item must be kept, a rune can be socketed again
+        needs["slots"][0]["lines"] += [{"kind": "explicit", "text": "Leeches 7.4% of Physical Damage as Life"},
+                                       {"kind": "rune", "text": "Leeches 7% of Physical Damage as Mana"}]
+        needs["slots"][0]["leechOnlyHere"] = {"life": 29.9, "mana": 12}
+        f = condense_trade_filter(needs, craft, 78, endgame=True)
+        self.assertEqual({x["stat"]: x["min"] for x in f["keep_from_worn_item"]}.get("Leeches #% of Physical Damage as Life"), 7)
+        self.assertEqual([(x["kind"], x["in_rune"]) for x in f["only_source_of_leech"]], [("life", False), ("mana", True)])
+        self.assertIn("29.9 per second", f["leech_warning"])
+
+    def test_leech_left_out_of_an_answer(self):
+        from poe2_assistant.agent import leech_left_out
+        only = [{"kind": "life", "per_second": 54.4, "in_rune": False}, {"kind": "mana", "per_second": 58.9, "in_rune": True}]
+        self.assertEqual(len(leech_left_out("Look for 300 DPS.", only)), 2)
+        left = leech_left_out("Lebensleech von 9,37 % (einzige Quelle)", only, german=True)
+        self.assertEqual(len(left), 1)
+        self.assertIn("Mana-Leech (58.9", left[0])
+        self.assertEqual(leech_left_out("Keep life leech; the mana leech is in a rune, socket it again.", only), [])
+        self.assertEqual(leech_left_out("Leeches 9% of Physical Damage as Life", only[:1]), [])
+        self.assertEqual(leech_left_out("Anything", []), [])
+
+    def test_looked_up_passive_points_to_the_rating(self):
+        from poe2_assistant.tools import with_passive_hint
+        texts = {"nodes": [{"name": "A Debt to Darkness"}]}
+        self.assertIn("evaluate_passive", with_passive_hint({"entries": []}, texts, " a debt to darkness ")["next_step"])
+        self.assertEqual(with_passive_hint({"entries": []}, texts, "Darkness"), {"entries": []})
+
+    def test_simulation_comes_before_pobs_zero(self):
+        from poe2_assistant.tools import SIMULATED, with_simulation
+        self.assertTrue(SIMULATED.search("+5 to Maximum Darkness"))
+        self.assertFalse(SIMULATED.search("10% increased Attack Damage"))
+        fight = {"passives": ["removed X (1 point)"], "note": "n", "simulated": {"change_percent": {"lowest": -23.6, "highest": -7.0}, "orders": []}}
+        out = with_simulation({"allocated": True, "summary": "DPS +0.0 %", "stats": ["+5 to Maximum Darkness"]}, fight)
+        self.assertEqual(next(iter(out)), "summary")
+        self.assertIn("-23.6 to -7 %", out["summary"])
+        self.assertEqual(out["path_of_building_only"], "DPS +0.0 %")
+
+    def test_missing_arguments(self):
+        from poe2_assistant.tools import missing_arguments
+        self.assertEqual(missing_arguments("evaluate_passive", {}), ["name"])
+        self.assertEqual(missing_arguments("evaluate_passive", {"name": " "}), ["name"])
+        self.assertEqual(missing_arguments("evaluate_passive", {"name": "Siphon"}), [])
+        self.assertEqual(missing_arguments("passive_respec", {}), [])
+
+    def test_no_respec_found(self):
+        from poe2_assistant.tools import condense_respec
+        self.assertTrue(condense_respec({"respec": {"add": [], "remove": []}})["respec_suggestion"].startswith("None"))
+        plan = {"add": [{"name": "Siphon", "points": 1}], "remove": ["Mana Leech"], "tried": []}
+        self.assertEqual(condense_respec({"respec": plan})["respec_suggestion"], {"add": plan["add"], "remove": ["Mana Leech"]})
+
+    def test_mana_balance(self):
+        from poe2_assistant.tools import mana_balance
+        now = {"cost": 116, "regen": 59, "leech": 39, "pool": 720}
+        m = mana_balance({**now, "leech": 0}, now)
+        self.assertEqual((m["per_second"], m["empty_after_seconds"]), (-57, 12.6))
+        self.assertEqual(m["before"], {"per_second": -18, "empty_after_seconds": 40.0})
+        self.assertIn("never runs out", mana_balance({**now, "cost": 90})["summary"])
+        self.assertIsNone(mana_balance({**now, "cost": 0}))
+
+    def test_attribute_swap(self):
+        from poe2_assistant.tools import attribute_swap
+        s = {"points": 2, "moves": [{"from": "Dex", "to": "Int", "points": 2}], "enough": True, "stillMissing": {"Str": 0, "Dex": 0, "Int": 0}}
+        self.assertEqual(attribute_swap(s)["summary"], "Usable: switch 2 attribute passives (2 from Dexterity to Intelligence)")
+        self.assertIn("still missing 3 Intelligence", attribute_swap({**s, "enough": False, "stillMissing": {"Int": 3}})["summary"])
+        self.assertIsNone(attribute_swap({**s, "points": 0}))
+        self.assertIsNone(attribute_swap(None))
 
     def test_respec_conditions_and_mana_note_once(self):
         from poe2_assistant.tools import condense_respec
@@ -375,6 +450,47 @@ class Assumptions(unittest.TestCase):
         self.assertIn("Lesser", socket_need(3))
         self.assertIn("Greater", socket_need(4))
         self.assertIn("only as a swap", socket_need(6))
+
+
+class AnointsAndSockets(unittest.TestCase):
+    def test_anoints(self):
+        r = condense_anoints({"mainSkill": "Stab", "bestForDamage": [
+            {"name": "Sharp", "dpsPercent": 9.6, "ehpPercent": 6.1, "stats": ["x"], "emotions": ["Liquid Disgust"], "points": 6, "conditions": [{"kind": "notHit"}]}]})
+        self.assertEqual(r["worn_anoint"], "none")
+        best = r["best_for_damage"][0]
+        self.assertEqual(best["summary"], "Sharp: DPS +9.6 %, EHP +6.1 %")
+        self.assertIn("not been Hit", str(best["conditions"]))
+        self.assertEqual(condense_anoints({"error": "No amulet is equipped."}), {"error": "No amulet is equipped."})
+
+    def test_sockets(self):
+        s = {"near": "Sharp", "points": 1, "allocated": False, "damage": {"dpsPercent": 6.8, "ehpPercent": 0}}
+        r = condense_sockets({"sockets": [s], "damageJewel": {"base": "Ruby", "lines": ["10% increased Attack Damage"]}})["free_jewel_sockets"]
+        self.assertEqual(r["sockets"], ["Jewel socket near Sharp (1 point): damage jewel DPS +6.8 %, EHP +0.0 %"])
+        self.assertEqual(r["damage_jewel"], "Ruby: 10% increased Attack Damage")
+        self.assertEqual(condense_sockets({"sockets": []}), {})
+
+    def test_ambush_list_is_kept_apart_from_dps(self):
+        ambush = {"rated": [{"name": "Maximum Darkness", "points": 1, "ambushPercent": 3.7, "stats": ["+3 to Maximum Darkness"]}],
+                  "textOnly": [{"name": "Shade Life", "points": 1, "stats": ["Shades have 15% increased maximum Life"]}]}
+        r = condense_passives({"mainSkill": "Stab", "ambush": ambush})
+        self.assertEqual(r["best_for_damage"], [])
+        own = r["for_ambush_and_darkness"]
+        self.assertEqual(own["rated"][0]["summary"], "Maximum Darkness (1 point): +3.7 % for one Ambush Hit of Stab with full Darkness")
+        self.assertEqual(own["without_a_number"][0]["name"], "Shade Life (1 point)")
+        self.assertNotIn("for_ambush_and_darkness", condense_passives({"mainSkill": "Stab"}))
+
+    def test_support_behind_a_setting_is_not_called_useless(self):
+        off = {"name": "Retreat III", "tier": 3, "settingOff": ["Have you Melee Hit Recently?"]}
+        r = condense_gems({"skill": "Knives", "dps": 100, "behindSetting": [off], "currentSupports": [{**off, "dpsPercentIfRemoved": 0}]})
+        for x in (r["current_supports"][0], r["not_rated_setting_is_off"][0]):
+            self.assertIn("NOT COUNTED", x)
+            self.assertIn("Have you Melee Hit Recently?", x)
+
+    def test_weak_spots(self):
+        r = weak_spots({"level": 80, "amuletWithoutAnoint": True, "freeJewelSockets": [0, 1, 3]})
+        self.assertIn("anoint_options", r["amulet_without_anoint"])
+        self.assertEqual(r["free_jewel_sockets"], ["allocated and empty", "1 point away", "3 points away"])
+        self.assertNotIn("amulet_without_anoint", weak_spots({"level": 80}))
 
 
 if __name__ == "__main__":

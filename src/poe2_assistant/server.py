@@ -24,14 +24,17 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import builds, history, pob
+from . import builds, config, exchange, history, pob
 from .__main__ import build_xml, character_settings, read_notes
-from . import importer, poe_api, updater
+from . import importer, poe_api, trade_link, updater
 from .agent import Assistant, from_trade_site
-from .tools import (Toolbox, condense_comparison, condense_overview, condense_passive_node, condense_passives, appraisal_summary,
+from .tools import (Toolbox, condense_comparison, condense_overview, condense_passive_node, condense_passives, appraisal_summary, price_mods,
                     is_endgame, weak_spots)
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
+# Local extensions of this install (e.g. stream overlays): files in <tool>/private/ are served under /private/.
+# The folder is in .gitignore and never part of the repository or an update.
+PRIVATE = os.path.join(config.REPO, "private")
 NAME = re.compile(r"^[\w\- ]{1,64}$")
 
 
@@ -161,6 +164,11 @@ def make_handler(app: App):
                     else:
                         name = builds.add_character(app.cfg, str(body.get("name") or ""), str(body.get("build") or ""))
                     return self._json({"created": name, "characters": app.names()})
+                if path == "/api/ee2" and method == "GET":
+                    return self._json(exchange.info())
+                if path == "/api/ee2/start" and method == "POST":
+                    self._body()
+                    return self._json(exchange.start())
                 if path == "/api/builds":
                     linked = {}
                     for n in app.names():
@@ -188,15 +196,24 @@ def make_handler(app: App):
         def _api(self, c: Character, method: str, what: str, q: dict):
             tb = c.toolbox
             if method == "GET":
+                if what == "version":
+                    # Changes when the build file or the quest progress changes (reload, an import from elsewhere,
+                    # PoB saving the file): open pages poll it and refresh their data
+                    q_file = os.path.join(c.folder, "quests.json")
+                    return {"build": c.mtime, "quests": os.path.getmtime(q_file) if os.path.isfile(q_file) else 0}
                 if what == "overview":
                     ov = c.cached("overview", tb.overview)
                     history.record(c.folder, ov, c.mtime)  # snapshot when the build file has changed
                     return {**ov, "weak_spots": weak_spots(ov)} if "error" not in ov else ov
                 if what == "craft/bases":
                     return c.cached("craft/bases", lambda: pob.craft(c.cfg.pob_path, c.xml, "bases", config=tb.config))  # cached() locks
+                if what == "league":  # does the price check look at the league this character plays in?
+                    return exchange.league_check(importer.league_of(c.folder), exchange.info().get("league"))
                 if what == "tradefilter":
                     slot = q.get("slot") or ""
-                    return c.cached(f"tradefilter:{slot}", lambda: tb.trade_filter(slot))
+                    r = c.cached(f"tradefilter:{slot}", lambda: tb.trade_filter(slot))
+                    league = importer.league_of(c.folder) or exchange.info().get("league")
+                    return {**r, "link": trade_link.links(r, c.cfg.pob_path, league)}
                 if what == "slots":
                     r = c.cached("slots", lambda: pob.slot_needs(c.cfg.pob_path, c.xml, config=tb.config))
                     return {**r, "endgame": is_endgame(c.cached("overview", tb.overview))} if "error" not in r else r
@@ -205,6 +222,10 @@ def make_handler(app: App):
                 if what == "passives":
                     pts = min(max(int(q.get("max_points") or 4), 1), 8)
                     return c.cached(f"passives{pts}", lambda: pob.suggest_passives(c.cfg.pob_path, c.xml, pts, 8, config=tb.config))
+                if what == "anoints":
+                    return c.cached("anoints", lambda: pob.anoints(c.cfg.pob_path, c.xml, config=tb.config))
+                if what == "sockets":
+                    return c.cached("sockets", lambda: pob.free_sockets(c.cfg.pob_path, c.xml, config=tb.config))
                 if what == "passive":
                     node = q.get("node") or ""
                     r = c.cached(f"passive:{node}", lambda: pob.passive_node(c.cfg.pob_path, c.xml, node, config=tb.config))
@@ -256,6 +277,12 @@ def make_handler(app: App):
                             app = pob.appraise(c.cfg.pob_path, c.xml, text, out["options"][0]["slot"], config=tb.config)
                         out["appraisal"] = appraisal_summary(app, out)
                     return out
+                if what == "pricemods":  # what to tick in the price check (Exiled Exchange 2)
+                    text = str(body.get("text") or "").strip()
+                    if not text:
+                        raise ValueError("Paste an item text first.")
+                    with c.lock:
+                        return price_mods(pob.appraise(c.cfg.pob_path, c.xml, from_trade_site(text) or text, config=tb.config))
                 if what in ("craft/mods", "craft/evaluate"):
                     args = {k: body.get(k) for k in ("base", "ilvl", "slot", "mods", "roll", "rank", "sockets", "runes")}
                     if what == "craft/mods":
@@ -295,9 +322,12 @@ def make_handler(app: App):
             raise LookupError("Not found.")
 
         def _static(self, path: str):
+            root = WEB
+            if path == "/private" or path.startswith("/private/"):
+                root, path = PRIVATE, path[len("/private"):]
             rel = "index.html" if path in ("/", "") else path.lstrip("/")
-            f = os.path.normpath(os.path.join(WEB, rel))
-            if not f.startswith(WEB + os.sep) or not os.path.isfile(f):
+            f = os.path.normpath(os.path.join(root, rel))
+            if not f.startswith(root + os.sep) or not os.path.isfile(f):
                 return self._send(404, b"not found", "text/plain")
             with open(f, "rb") as fh:
                 body = fh.read()
@@ -366,6 +396,7 @@ def import_from_api(c: "Character", settings: dict) -> dict:
         _import_times[c.name] = time.time()
     with c.lock:
         r = importer.run_import(c.cfg.pob_path, name, str(settings.get("realm") or "poe2"), c.xml)
+    importer.remember_league(c.folder, r.get("league"))
     gui = settings.get("pob_gui_build")
     copied = None
     if gui:
@@ -374,7 +405,7 @@ def import_from_api(c: "Character", settings: dict) -> dict:
         else:
             shutil.copyfile(c.xml, gui)
             copied = True
-    return {"character": r.get("character"), "level": r.get("level"), "copiedToPob": copied}
+    return {"character": r.get("character"), "level": r.get("level"), "copiedToPob": copied, "skipped": r.get("skipped") or []}
 
 
 def refresh(c: "Character") -> dict:
@@ -460,11 +491,12 @@ def serve(cfg, host: str = "127.0.0.1", port: int = 8766) -> None:
     updater.tool_status["current"] = updater.tool_version()  # the page reloads when this changes after an update
     if os.path.isfile(os.path.join(cfg.pob_path, ".version")):
         updater.status["current"] = updater.current_version(cfg.pob_path)
-    if cfg.update_pob or cfg.update_tool:
+    if cfg.update_pob or cfg.update_tool or cfg.update_exchange:
         # Game data comes from Path of Building, and the tool itself from GitHub: keep both current
         # (checks now and every few hours). restart.cmd only knows the standard port.
         updater.run_in_background(cfg.pob_path, on_update=app.forget_all, update_pob=cfg.update_pob,
-                                  update_tool=cfg.update_tool, can_restart=port == 8766, build=app.probe_build)
+                                  update_tool=cfg.update_tool, can_restart=port == 8766, build=app.probe_build,
+                                  update_exchange=cfg.update_exchange)
     shown = "127.0.0.1" if host in ("0.0.0.0", "") else host
     print(f"PoE2 build assistant: http://{shown}:{port}" + (f"  and  https://{shown}:{port}" if httpd.tls else "")
           + "  (Ctrl+C to stop)")

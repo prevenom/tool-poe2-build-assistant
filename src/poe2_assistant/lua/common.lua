@@ -482,4 +482,207 @@ function M.equipped(slotName)
 	return item
 end
 
+-- Mana of the main damage skill: cost, regeneration and leech per second while attacking, and the pool
+function M.manaOf(o)
+	return { cost = round(o.ManaPerSecondCost or 0), regen = round(o.ManaRegenRecovery or 0), leech = round(o.ManaLeechGainRate or 0),
+		pool = round(o.Mana or 0) }
+end
+
+-- Missing attributes after a trial change: can "+5" attribute passives switched to another attribute close the gap?
+-- opts: the options of the trial calculation, o: its result. Every step is calculated by PoB, so increased attributes
+-- and what the lost attribute gave count. Nil if nothing is missing.
+local ATTRIBUTES = { Str = "Strength", Dex = "Dexterity", Int = "Intelligence" }
+function M.attributeSwap(calc, opts, o)
+	local function missing(x, a) return math.max(0, (x["Req" .. a] or 0) - (x[a] or 0)) end
+	local function total(x) return missing(x, "Str") + missing(x, "Dex") + missing(x, "Int") end
+	if total(o) <= 0 then return nil end
+	local byAttribute = { Str = {}, Dex = {}, Int = {} }
+	for _, node in pairs(build.spec.allocNodes) do
+		for a, name in pairs(ATTRIBUTES) do
+			if node.isAttribute and node.dn == name then table.insert(byAttribute[a], node) end
+		end
+	end
+	for _, list in pairs(byAttribute) do table.sort(list, function(x, y) return x.id > y.id end) end
+	local removed, added, moves, points, now, blocked = {}, {}, {}, 0, o, {}
+	while total(now) > 0 and points < 20 do
+		local to, from
+		for _, a in ipairs({ "Str", "Dex", "Int" }) do
+			if missing(now, a) > 0 and (not to or missing(now, a) > missing(now, to)) then to = a end
+		end
+		for _, a in ipairs({ "Str", "Dex", "Int" }) do
+			local spare = (now[a] or 0) - (now["Req" .. a] or 0)
+			if a ~= to and #byAttribute[a] > 0 and not blocked[a] and spare > 0
+				and (not from or spare > (now[from] or 0) - (now["Req" .. from] or 0)) then from = a end
+		end
+		if not from then break end
+		local node, option = table.remove(byAttribute[from]), nil
+		for _, x in ipairs(build.spec.tree.nodes[node.id].options or {}) do
+			if x.dn == ATTRIBUTES[to] and not x.unlockedBy then option = x end
+		end
+		if not option then blocked[from] = true else
+			option.allocMode = node.allocMode
+			removed[node], added[option] = true, true
+			local try = { removeNodes = removed, addNodes = added }
+			for k, v in pairs(opts) do try[k] = v end
+			local ok, x = pcall(calc, try)
+			if not ok or missing(x, from) > 0 or missing(x, to) >= missing(now, to) then
+				removed[node], added[option] = nil, nil
+				blocked[from] = true
+			else
+				now, points = x, points + 1
+				local key = from .. ">" .. to
+				moves[key] = (moves[key] or 0) + 1
+			end
+		end
+	end
+	local list = {}
+	for key, n in pairs(moves) do list[#list + 1] = { from = key:sub(1, 3), to = key:sub(5), points = n } end
+	table.sort(list, function(a, b) return a.from .. a.to < b.from .. b.to end)
+	return { points = points, moves = list, enough = total(now) <= 0, dps = M.dps(now), ehp = now.TotalEHP,
+		stillMissing = { Str = missing(now, "Str"), Dex = missing(now, "Dex"), Int = missing(now, "Int") } }
+end
+
+-- Takes passives out of the loaded build and adds others with their path, for calculations that need the whole build.
+-- Both are lists of names (or "#id") separated by "|". Returns what was changed, or nil and an error text.
+function M.respec(removed, added)
+	local spec, done = build.spec, {}
+	local function change(names, taking)
+		for name in (names or ""):gmatch("[^|]+") do
+			name = name:gsub("^%s+", ""):gsub("%s+$", "")
+			local id, best = tonumber(name:match("^#(%d+)$")), nil
+			for nodeId, node in pairs(spec.nodes) do
+				if (id and nodeId == id or not id and node.dn and node.dn:lower() == name:lower())
+					and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" and not M.isQuestNode(node) then
+					-- The same name several times: the one that moves the fewest points
+					local size = taking and node.alloc and #(node.depends or {}) or not taking and not node.alloc and node.path and node.pathDist
+					if size and (not best or size < best.size or size == best.size and nodeId < best.node.id) then best = { node = node, size = size } end
+				end
+			end
+			if not best or best.size >= 1000 then
+				return "No passive named '" .. name .. "' that " .. (taking and "is allocated." or "can be allocated.")
+			end
+			local entry = { name = best.node.dn, points = 0, with = {}, lines = {} }
+			for _, n in ipairs(taking and best.node.depends or best.node.path) do
+				entry.points = entry.points + 1
+				if n ~= best.node then entry.with[#entry.with + 1] = n.dn end
+				for _, line in ipairs(n.isAttribute and {} or n.sd or {}) do entry.lines[#entry.lines + 1] = line end
+			end
+			if taking then spec:DeallocNode(best.node) else spec:AllocNode(best.node) end
+			entry.removed = taking
+			done[#done + 1] = entry
+		end
+	end
+	local err = change(removed, true) or change(added, false)
+	if err then return nil, err end
+	if #done > 0 then
+		build.buildFlag = true
+		runCallback("OnFrame")
+	end
+	return done
+end
+
+-- Notables an item allocates (an amulet's anoint): PoB counts them, but they are not in the tree's allocNodes
+function M.grantedNodes()
+	local out, env = {}, build.calcsTab.mainEnv
+	for id in pairs(env and env.grantedPassives or {}) do
+		local node = build.spec.nodes[id] or build.spec.tree.nodes[id]
+		if node and not build.spec.allocNodes[id] then out[#out + 1] = node end
+	end
+	table.sort(out, function(a, b) return a.id < b.id end)
+	return out
+end
+
+-- Stats of a gem's stat set at a level, for what PoB itself does not use
+function M.gemStats(statSet, level)
+	local res, row = {}, statSet.levels and statSet.levels[level]
+	for _, cs in ipairs(statSet.constantStats or {}) do res[cs[1]] = cs[2] end
+	for i, st in ipairs(statSet.stats or {}) do res[st] = row and type(row[i]) == "number" and row[i] or 1 end
+	return res
+end
+
+-- What PoB drops, as a plain modifier it can calculate: "15% increased Damage with Ambushing Skills" -> "15% increased
+-- Attack Damage". Returns "ambush" or "alert" (only against High Alert Enemies) and the plain line
+function M.ambushLine(text)
+	local dmg = text:match("^(%d+)%% increased Damage with Ambushing Skills$")
+	local crit = text:match("^(%d+)%% increased Critical Hit [Cc]hance with Ambushing Skills$")
+	local bonus = text:match("^(%d+)%% increased Critical Damage Bonus with Ambushing Skills$")
+	if dmg then return "ambush", dmg .. "% increased Attack Damage" end
+	if crit then return "ambush", crit .. "% increased Critical Hit Chance for Attacks" end
+	if bonus then return "ambush", bonus .. "% increased Critical Damage Bonus for Attack Damage" end
+	dmg = text:match("^(%d+)%% increased Damage against High Alert Enemies$")
+	bonus = text:match("^(%d+)%% increased Critical Damage Bonus against High Alert Enemies$")
+	if dmg then return "alert", dmg .. "% increased Attack Damage" end
+	if bonus then return "alert", bonus .. "% increased Critical Damage Bonus for Attack Damage" end
+end
+
+-- Every line of the build's passives and items as text; without the notables an amulet allocates if wanted
+function M.buildLines(withoutGranted)
+	local out = {}
+	for _, node in pairs(build.spec.allocNodes) do
+		for _, text in ipairs(node.sd or {}) do out[#out + 1] = text end
+	end
+	for _, node in ipairs(withoutGranted and {} or M.grantedNodes()) do
+		for _, text in ipairs(node.sd or {}) do out[#out + 1] = text end
+	end
+	for _, slot in ipairs(build.itemsTab.orderedSlots) do
+		local item = M.equipped(slot.slotName)
+		for _, list in ipairs(item and { "enchantModLines", "runeModLines", "implicitModLines", "explicitModLines" } or {}) do
+			for _, ml in ipairs(item[list] or {}) do
+				out[#out + 1] = ml.range and itemLib.applyRange(ml.line, ml.range, ml.valueScalar) or ml.line
+			end
+		end
+	end
+	return out
+end
+
+-- The build's Ambush and High Alert lines as plain modifiers, and the Ambush lines that have no such form
+function M.ambushLines(withoutGranted)
+	local ambush, alert, unused = {}, {}, {}
+	for _, text in ipairs(M.buildLines(withoutGranted)) do
+		local kind, plain = M.ambushLine(text)
+		if kind then table.insert(kind == "ambush" and ambush or alert, plain)
+		elseif text:lower():find("ambush", 1, true) then unused[#unused + 1] = text end
+	end
+	return ambush, alert, unused
+end
+
+-- PoB settings a support's bonus needs that are switched off, e.g. "Have you Melee Hit Recently?" for Retreat:
+-- without them PoB counts nothing, which is not the same as the support being useless
+function M.offConditions(grantedEffect)
+	local out, seen, input = {}, {}, build.configTab.input
+	local ok, options = pcall(require, "Modules.ConfigOptions")
+	for _, set in ipairs(ok and grantedEffect and grantedEffect.statSets or {}) do
+		for _, mods in pairs(set.statMap or {}) do
+			for _, m in ipairs(mods) do
+				for _, tag in ipairs(type(m) == "table" and m or {}) do
+					if tag.type == "Condition" and tag.var and not tag.neg and not seen[tag.var] then
+						seen[tag.var] = true
+						for _, o in ipairs(options) do
+							if o.type == "check" and o.label and o.var == "condition" .. tag.var and not input[o.var] then
+								out[#out + 1] = o.label:gsub("%^x%x%x%x%x%x%x", ""):gsub("%^%d", "")
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	table.sort(out)
+	return #out > 0 and out or nil
+end
+
+-- Puts an item (its text in a file) into a slot of the loaded build, for calculations that need the whole build.
+-- Without a file nothing changes. As in compare_item.lua, an item without a quality line has none.
+function M.wear(path, slotName)
+	if not path or path == "" then return end
+	local item = new("Item"):Item((M.readFile(path):gsub("\r", ""):gsub("^%s+", ""):gsub("%s+$", "")))
+	assert(item.base, "PoB could not read the item")
+	if item.base.quality and not item.quality then item.quality = 0 end
+	item:BuildModList()
+	build.itemsTab:AddItem(item, true)
+	assert(build.itemsTab.slots[slotName], "Unknown slot"):SetSelItemId(item.id)
+	build.buildFlag = true
+	runCallback("OnFrame")
+end
+
 return M

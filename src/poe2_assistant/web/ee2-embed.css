@@ -1,0 +1,31 @@
+/* Look of Exiled Exchange 2's price window inside this tool (added by the relay in exchange.py; the program itself
+   is not changed). Only the price window is shown, over the full width, in the tool's colours and font. */
+html, body, #app { background: transparent !important; }
+#app, #app * { font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif !important; font-variant: normal !important; }
+#app i.fas, #app i.far, #app i.fab { font-family: "Font Awesome 6 Free", "Font Awesome 5 Free" !important; }
+#app i.fab { font-family: "Font Awesome 6 Brands", "Font Awesome 5 Brands" !important; }
+
+#overlay-window > :not(:has(#price-window)) { display: none !important; }
+:has(> #price-window) { flex-direction: column !important; }
+:has(> #price-window) > :not(#price-window) { display: none !important; }
+#price-window { width: 100% !important; color: #f2efe8 !important; }
+#price-window > :first-child { display: none !important; }                       /* title bar: the tool shows the league */
+#price-window > :nth-child(2) > .absolute.rounded-full { display: none !important; }   /* marks the mouse position in the game */
+#price-window > :nth-child(2) > .p-4 { padding: 0 2px 4px !important; }
+
+.bg-gray-900, .bg-gray-800 { background-color: transparent !important; }
+.bg-gray-700, .btn, .filter-name, #price-window [class*="_btn_"], #price-window [class*="_presetBtn_"] { background-color: rgba(255, 255, 255, .08) !important; }
+.bg-gray-600, .btn:hover { background-color: rgba(255, 255, 255, .16) !important; }
+#price-window [class*="_presetBtn_"][class*="_active_"] { background: rgba(255, 181, 71, .16) !important; color: #ffb547 !important; }
+.btn, input, .rounded { border-radius: 9px !important; }
+input { background-color: rgba(255, 255, 255, .08) !important; }
+.border-gray-900, .border-gray-800, .border-gray-700, .border-gray-600, .border-gray-500 { border-color: rgba(255, 255, 255, .13) !important; }
+.text-gray-600, .text-gray-500, .text-gray-400 { color: rgba(242, 239, 232, .64) !important; }
+.table-stripped tbody tr:nth-child(odd) { background: rgba(255, 255, 255, .05) !important; }
+.trade-table-heading, .trade-table-heading > div { background: #1a1c1f !important; }
+#price-window [class*="tag-"] { background: none !important; color: rgba(242, 239, 232, .5) !important; box-shadow: none !important; text-shadow: none !important; padding: 0 !important; }
+input[type="checkbox"], #price-window .fa-square, #price-window .fa-check-square { accent-color: #ffb547; }
+/* Popups lie over other text: opaque */
+[data-tippy-root] .tippy-box, [data-tippy-root] .tippy-content { background: #25282c !important; border-radius: 12px !important; }
+
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .22) transparent; }

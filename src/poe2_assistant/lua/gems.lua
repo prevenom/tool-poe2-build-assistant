@@ -36,7 +36,8 @@ if mode == "zero" then
 					local without = d()
 					gem.enabled = true
 					if math.abs(without / base - 1) < 0.0005 then
-						res[#res + 1] = { skill = sg.name, support = gem.nameSpec, notCalculated = C.unmappedStats(ge) }
+						res[#res + 1] = { skill = sg.name, support = gem.nameSpec, notCalculated = C.unmappedStats(ge),
+							settingOff = C.offConditions(ge) }
 					end
 				end
 			end
@@ -173,7 +174,7 @@ end
 
 local group = build.skillsTab.socketGroupList[idx]
 local function round(v) return math.floor(v * 10 + 0.5) / 10 end
-lastMana = nil
+local lastMana, lastBalance
 
 -- Full recalculation (gem changes need it; the lightweight calculator keeps the old skill setup)
 local function dps()
@@ -182,11 +183,12 @@ local function dps()
 	runCallback("OnFrame")
 	local o = build.calcsTab.mainOutput
 	lastMana = o.ManaPerSecondCost  -- mana cost per second of this setup
+	lastBalance = C.manaOf(o)
 	return C.dps(o)
 end
 
 local base = dps()
-local baseMana = lastMana
+local baseMana, baseBalance = lastMana, lastBalance
 if base <= 0 then
 	-- No damage to rate by: list the supports PoB allows for this skill (any part of it, e.g. a triggered
 	-- attack), with their description and the part they apply to
@@ -274,7 +276,7 @@ for _, gem in ipairs(group.gemList) do
 		gem.enabled = true
 		current[#current + 1] = { name = gem.nameSpec, gem = gem, tier = gem.gemData.Tier, dpsPercentIfRemoved = pct(without),
 			manaPerSecondIfRemoved = manaWithout and round(manaWithout) or nil,
-			notCalculated = C.unmappedStats(gem.gemData.grantedEffect) }
+			notCalculated = C.unmappedStats(gem.gemData.grantedEffect), settingOff = C.offConditions(gem.gemData.grantedEffect) }
 	end
 end
 dps()
@@ -296,14 +298,14 @@ local function tryWith(gemData, disable)
 	if disable then disable.enabled = false end
 	build.skillsTab:ProcessSocketGroup(group)
 	local ok, v = pcall(dps)
-	local mana = lastMana
+	local mana, balance = lastMana, lastBalance
 	table.remove(group.gemList)
 	if disable then disable.enabled = true end
 	build.skillsTab:ProcessSocketGroup(group)
-	return ok and v or nil, mana and round(mana) or nil
+	return ok and v or nil, mana and round(mana) or nil, balance
 end
 
-local candidates = {}
+local candidates, behindSetting = {}, {}
 local seenName, evaluated = {}, 0
 for _, gemData in pairs(data.gems) do
 	local ge = gemData.grantedEffect
@@ -312,7 +314,7 @@ for _, gemData in pairs(data.gems) do
 		and (not maxTier or not gemData.Tier or gemData.Tier == 0 or gemData.Tier <= maxTier) then
 		seenName[gemData.name] = true
 		evaluated = evaluated + 1
-		local v, mana = tryWith(gemData)
+		local v, mana, balance = tryWith(gemData)
 		if v and v > base * 1.001 then
 			local sameFamily
 			local fam = families(ge)
@@ -324,14 +326,18 @@ for _, gemData in pairs(data.gems) do
 			candidates[#candidates + 1] = {
 				name = gemData.name, gemData = gemData, tier = gemData.Tier,
 				usageCondition = C.hasUsageCondition(ge) and ge.description or nil,
-				dpsPercentIfAdded = pct(v), manaPerSecond = mana, notCalculated = C.unmappedStats(ge),
+				dpsPercentIfAdded = pct(v), manaPerSecond = mana, mana = balance, notCalculated = C.unmappedStats(ge),
 				replacesSameFamily = sameFamily,
 				usedInOtherSkills = usedIn[ge.id],
 			}
+		elseif gemData.Tier and gemData.Tier > 0 then
+			local off = C.offConditions(ge)
+			if off then behindSetting[#behindSetting + 1] = { name = gemData.name, tier = gemData.Tier, settingOff = off, description = ge.description } end
 		end
 	end
 end
 dps()
+table.sort(behindSetting, function(a, b) return a.name < b.name end)
 table.sort(candidates, function(a, b) return a.dpsPercentIfAdded > b.dpsPercentIfAdded end)
 
 -- PoB's data still contains supports that cannot be obtained in the live game (e.g. "Bleed I-IV").
@@ -348,10 +354,10 @@ local swaps = {}
 for _, cur in ipairs(current) do
 	for i = 1, math.min(15, #verified) do
 		local c = verified[i]
-		local v, mana = tryWith(c.gemData, cur.gem)
+		local v, mana, balance = tryWith(c.gemData, cur.gem)
 		if v then
 			swaps[#swaps + 1] = { remove = cur.name, add = c.name, dpsPercent = pct(v), tier = c.tier,
-				manaPerSecond = mana, usageCondition = c.usageCondition,
+				manaPerSecond = mana, mana = balance, usageCondition = c.usageCondition,
 				removedNotCalculated = cur.notCalculated }
 		end
 	end
@@ -436,10 +442,12 @@ C.emit({
 	skill = skillName,
 	dps = round(base),
 	manaPerSecond = baseMana and round(baseMana) or nil,
+	manaNow = baseBalance,
 	maxTier = maxTier,
 	bestCombination = fill,
 	currentSupports = strip(current, #current),
 	bestToAdd = strip(verified, top),
+	behindSetting = behindSetting,
 	bestSwaps = strip(swaps, top),
 	unverifiedAvailability = strip(unverified, math.min(top, 4)),
 	evaluatedCandidates = evaluated,

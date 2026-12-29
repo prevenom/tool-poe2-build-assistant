@@ -42,7 +42,8 @@ local function measure(line)
 	runCallback("OnFrame")
 	local o = build.calcsTab.mainOutput
 	return { dps = C.dps(o), ehp = o.TotalEHP or 0, life = o.Life or 0,
-		manaCost = o.ManaPerSecondCost or 0, manaRegen = o.ManaRegenRecovery or 0 }
+		-- While attacking: regeneration and leech minus the cost of the main skill
+		mana = (o.ManaRegenRecovery or 0) + (o.ManaLeechGainRate or 0) - (o.ManaPerSecondCost or 0) }
 end
 
 if not set then
@@ -60,9 +61,9 @@ for _, line in ipairs(lines) do
 		dpsPercent = base.dps > 0 and round((m.dps / base.dps - 1) * 100) or 0,
 		ehpPercent = base.ehp > 0 and round((m.ehp / base.ehp - 1) * 100) or 0,
 		life = round(m.life - base.life),
-		manaBalanceChange = round((m.manaRegen - m.manaCost) - (base.manaRegen - base.manaCost)),
+		manaBalanceChange = round(m.mana - base.mana),
 	}
 end
 measure(nil)
 C.emit({ mainSkill = mainName, standardSet = not custom, rows = rows,
-	manaBalanceNow = round(base.manaRegen - base.manaCost) })
+	manaBalanceNow = round(base.mana) })

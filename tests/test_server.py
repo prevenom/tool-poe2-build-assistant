@@ -77,7 +77,9 @@ class Server(unittest.TestCase):
         self.assertIn("does not exist", json.loads(body)["error"])
 
     def test_no_files_outside_the_web_folder(self):
-        for p in ("/../secret.txt", "/..%2f..%2fsecret.txt", "/%2e%2e/%2e%2e/config.py", "/treeimg/x/../../secret.txt"):
+        for p in ("/../secret.txt", "/..%2f..%2fsecret.txt", "/%2e%2e/%2e%2e/config.py", "/treeimg/x/../../secret.txt",
+                  "/private/../config.toml", "/private/..%2f..%2fconfig.toml", "/private/%2e%2e/src/poe2_assistant/config.py",
+                  "/private"):
             self.assertEqual(self.get(p)[0], 404, p)
 
     def test_unknown_character(self):

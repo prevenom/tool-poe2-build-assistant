@@ -88,7 +88,8 @@ def add_character_from_game(cfg, name: str, poe_character: str) -> str:
         raise ValueError(f"A character named '{name}' already exists.")
     os.makedirs(folder)
     try:
-        importer.run_import(cfg.pob_path, poe_character, "poe2", os.path.join(folder, "build.xml"))
+        r = importer.run_import(cfg.pob_path, poe_character, "poe2", os.path.join(folder, "build.xml"))
+        importer.remember_league(folder, r.get("league"))
     except Exception:
         shutil.rmtree(folder, ignore_errors=True)
         raise

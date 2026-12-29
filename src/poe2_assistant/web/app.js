@@ -154,6 +154,9 @@ function renderOverview() {
   });
   Object.entries(w.missing_attributes || {}).forEach(([a, n]) => facts.push(["danger", t("{attr} is {n} short: some items or gems are inactive", { attr: t(STAT_NAMES[a]), n: fmt(n) })]));
   (w.empty_slots || []).forEach((x) => facts.push(["danger", t("Empty slot: {slot}", { slot: t(x) })]));
+  if (o.amuletWithoutAnoint) facts.push(["warn", t("The amulet has no anoint. The Tree view rates every notable for it.")]);
+  const fs = (o.freeJewelSockets || [])[0];
+  if (fs != null) facts.push(["warn", fs ? t(fs === 1 ? "A free jewel socket is {n} point away (see Tree)." : "A free jewel socket is {n} points away (see Tree).", { n: fs }) : t("An allocated jewel socket is empty (see Tree).")]);
   (o.equipment || []).filter((e) => /^(Weapon|Helmet|Body|Gloves|Boots)/.test(e.slot) && e.item.baseLevel != null && o.level - e.item.baseLevel >= 20)
     .sort((a, b) => a.item.baseLevel - b.item.baseLevel).slice(0, 3)
     .forEach((e) => facts.push(["", t("Old base: {slot} – {item}, base level {lvl}", { slot: t(e.slot), item: e.item.name, lvl: e.item.baseLevel })]));
@@ -231,11 +234,14 @@ function renderItems() {
   const el = $("view-items");
   if (!el.dataset.ready) {
     el.innerHTML = `<div class="page-head"><h1>${t("Compare an item")}</h1><span class="sub">${t("Hover the item in game, press Ctrl+C, paste it here.")}</span></div>` +
-      `<div class="grid"><section class="panel span2"><div class="form">` +
+      `<div class="item-cols"><section class="panel item-form"><div class="form">` +
       `<textarea id="itemText" placeholder="Item Class: Daggers&#10;Rarity: Rare&#10;…"></textarea>` +
       `<div class="line"><label>${t("Slot")} <select id="itemSlot">${SLOTS.map((s) => `<option value="${s}">${s === "auto" ? t("Automatic") : t(s)}</option>`).join("")}</select></label>` +
-      `<button class="btn primary" id="itemGo" style="align-self:end">${t("Compare")}</button></div></div></section></div><div id="itemResult"></div><div id="slotNeeds"></div>`;
+      `<button class="btn primary" id="itemGo" style="align-self:end">${t("Compare")}</button>` +
+      `<button class="btn" id="priceGo" style="align-self:end" hidden>${t("Price check")}</button></div></div></section>` +
+      `<section class="panel price-panel" id="itemPrice" hidden></section><div id="itemResult"></div></div><div id="slotNeeds"></div>`;
     el.dataset.ready = "1";
+    setupPrice();
     $("itemGo").onclick = compareItem;
   }
   renderSlotNeeds();
@@ -253,6 +259,9 @@ function renderItems() {
       `<div class="facts">` +
         `<div class="fact"><span class="dot ${o.all_attribute_requirements_met ? "ok" : "danger"}"></span>${o.all_attribute_requirements_met ? t("Attribute requirements met") :
           t("Missing attributes: {list}", { list: Object.entries(o.missing_attributes).map(([a, n]) => `${t(STAT_NAMES[a])} ${fmt(n)}`).join(", ") })}</div>` +
+        (o.attribute_swap ? `<div class="fact"><span class="dot ${o.attribute_swap.enough ? "ok" : "danger"}"></span>${esc(swapText(o.attribute_swap))}</div>` : "") +
+        (o.mana_balance ? `<div class="fact"><span class="dot ${o.mana_balance.per_second < 0 ? "warn" : "ok"}"></span>${esc(manaText(o.mana_balance.per_second, o.mana_balance.empty_after_seconds) +
+          (o.mana_balance.before ? ` (${t("now")}: ${manaValue(o.mana_balance.before.per_second, o.mana_balance.before.empty_after_seconds)})` : ""))}</div>` : "") +
         `<div class="fact"><span class="dot ${o.resistances_below_max_after.length ? "warn" : "ok"}"></span>${o.resistances_below_max_after.length ?
           esc(t("Below max afterwards: {list}", { list: Object.entries(o.resistances_missing_after || {})
             .map(([k, n]) => t("{res} {v} % ({n} missing)", { res: t(k), v: fmt(o.resistances[k]?.after), n: fmt(n) })).join(", ") })) : t("All resistances at max")}</div>` +
@@ -303,6 +312,62 @@ function appraisalHtml(a, best) {
   return `<div class="page-head" style="margin-top:22px"><h1>${t("Use, craft or sell?")}</h1></div><div class="grid">${use}${crafting}${sell}${mods}</div>`;
 }
 // A jewel is tried in the jewel sockets of the passive tree (allocated ones and those within reach)
+// Price check by Exiled Exchange 2, a separate program the player installed: its price window next to the comparison.
+// It asks the trade site itself, once per click here.
+async function setupPrice() {
+  if (!["127.0.0.1", "localhost"].includes(location.hostname)) return;
+  try { if (!(await call("/api/ee2")).installed) return; } catch { return; }
+  const go = $("priceGo"); if (!go) return;
+  go.hidden = false; go.onclick = priceCheck;
+}
+async function priceCheck() {
+  const text = $("itemText").value.trim(), el = $("itemPrice"), go = $("priceGo");
+  if (!text) { $("itemText").focus(); return; }
+  const head = (sub) => `<h2>${t("Price")}<span class="sub">${esc(sub)}</span></h2>`;
+  el.hidden = false; go.disabled = true;
+  const mods = S.char ? call(api("pricemods"), { text }).catch(() => null) : null;   // the check works without it, too
+  try {
+    let i = await call("/api/ee2");
+    if (!i.running) {
+      el.innerHTML = head("Exiled Exchange 2") + `<div class="busy-line"><span class="dot busy"></span>${t("Starting Exiled Exchange 2 (up to half a minute)…")}</div>`;
+      i = await call("/api/ee2/start", {});
+    }
+    let f = el.querySelector("iframe");
+    if (!f || f.dataset.settings !== i.settings) {       // first time, or its settings (league) changed
+      el.innerHTML = head(t("Exiled Exchange 2 · league {l}", { l: i.league || "?" })) + `<div class="price-hints"></div><iframe class="ee2" title="Exiled Exchange 2" allow="clipboard-write"></iframe>` +
+        `<div class="note">${t("It asks the trade site itself; GGG tolerates such tools but does not approve them. League and filters: Shift + Space in the game.")}</div>`;
+      f = el.querySelector("iframe");
+      f.dataset.settings = i.settings;
+      await new Promise((ok, bad) => {
+        const done = (e) => { if (e.source === f.contentWindow && e.data?.ee2Ready) { removeEventListener("message", done); ok(); } };
+        addEventListener("message", done);
+        setTimeout(() => bad(new Error(t("Exiled Exchange 2 did not load. Try again."))), 20000);
+        f.src = i.url + "/";
+      });
+    }
+    priceHints(el.querySelector(".price-hints"), mods);
+    const late = new Promise((ok) => setTimeout(ok, 15000));
+    f.contentWindow.postMessage({ ee2Item: text, ee2Mods: (await Promise.race([mods, late]))?.tiers || [] }, i.url);
+  } catch (e) { el.innerHTML = head("Exiled Exchange 2") + `<div class="err">${esc(e.message)}</div>`; }
+  go.disabled = false;
+}
+// Above the price window: a warning if it searches another league, and the modifiers that make the price
+async function priceHints(el, found) {
+  const mine = el.dataset.run = String(Date.now());
+  el.innerHTML = "";
+  if (!S.char) return;
+  const put = (cls, html) => { if (el.dataset.run === mine) el.insertAdjacentHTML(cls === "warnbox" ? "afterbegin" : "beforeend", `<div class="${cls}">${html}</div>`); };
+  const league = call(api("league")).then((r) => {
+    if (r.wrong) put("warnbox", `<b>${esc(t("Wrong league: these prices are from {p}, your character plays in {c}.", { p: r.program, c: r.character }))}</b><br>` +
+      `${esc(t("Change it on the program's own page: gear wheel, Price check, League, Save. Then close that page and check the price again."))}` +
+      `<br><a class="btn small" style="margin-top:8px" href="${esc(r.settings_url)}" target="_blank" rel="noopener noreferrer">${t("Change the league")}</a>`);
+  });
+  const mods = Promise.resolve(found).then((r) => {
+    if (r?.modifiers.length) put("note", `${t("Probably decide the price, tick them below if they are not:")} ` +
+      r.modifiers.map((m) => `<b>${esc(m.text)}</b>${m.tier ? ` (T${m.tier}/${m.tiers})` : ""}`).join(", "));
+  });
+  await Promise.allSettled([league, mods]);   // hints only: the price check works without them
+}
 // What each worn item carries: resistances and attributes the build would miss with the slot empty
 async function loadSlots() {
   if (!S.char || S.slots) return;
@@ -347,12 +412,30 @@ async function loadTradeFilter(slot) {
   catch (e) { S.tf = { slot, error: e.message }; }
   renderTradeFilter();
 }
+// Attribute passives that can be switched to cover missing attributes
+function swapText(s) {
+  const list = s.moves.map((m) => `${fmt(m.points)} × ${t(m.from)} → ${t(m.to)}`).join(", ");
+  return s.enough ? t("Usable if you switch attribute passives: {list}", { list }) : t("Switching attribute passives is not enough: {list}", { list });
+}
+// Mana per second while attacking, and how long the pool lasts
+const manaValue = (v, s) => `${v > 0 ? "+" : ""}${fmt(v, 1)}/s, ` + (v < 0 ? t("empty after {s} s", { s: fmt(s, 0) }) : t("never runs out"));
+const manaText = (v, s) => `${t("Mana while attacking")}: ${manaValue(v, s)}`;
+const manaRaw = (m) => { const b = Math.round((m.regen + m.leech - m.cost) * 10) / 10; return [b, b < 0 ? m.pool / -b : null]; };
+// The worn item is the only source of life or mana leech: a swap would end it unnoticed
+function leechWarning(x) {
+  const v = { rate: fmt(x.per_second, 1) };
+  if (x.kind === "mana") return x.in_rune ? t("Only source of mana leech ({rate} per second while hitting): it is in a rune, socket it again.", v)
+    : t("Only source of mana leech ({rate} per second while hitting): without this line on the new item it is gone.", v);
+  return x.in_rune ? t("Only source of life leech ({rate} per second while hitting): it is in a rune, socket it again.", v)
+    : t("Only source of life leech ({rate} per second while hitting): without this line on the new item it is gone.", v);
+}
 function tradeFilterText(f) {
   const L = [`${t("Trade filter")}: ${t(f.slot)} (${f.item_class})`, ""];
   const r = f.requirements;
   L.push(`${t("Requirements")}: ${t("level")} ≤ ${r.max_level}, Str ≤ ${r.max_strength}, Dex ≤ ${r.max_dexterity}, Int ≤ ${r.max_intelligence}`);
   if (f.minimum_values.length) L.push("", `${t("Minimum values")}:`, ...f.minimum_values.map((x) => `  ${x.stat} ≥ ${fmt(x.min, x.min % 1 ? 1 : 0)}`));
   if (f.keep_from_worn_item.length) L.push("", `${t("Keep from the worn item")}:`, ...f.keep_from_worn_item.map((x) => `  ${x.stat} ≥ ${fmt(x.min, x.min % 1 ? 1 : 0)}`));
+  for (const x of f.only_source_of_leech || []) L.push("", leechWarning(x));
   for (const [k, label] of [["weighted_sum_damage", t("by damage")], ["weighted_sum_defence", t("by EHP")]]) {
     if (f[k]?.length) L.push("", `${t("Weighted sum")} (${label}):`, ...f[k].map((x) => `  ${x.stat}  ${t("weight")} ${fmt(x.weight, 2)}`));
   }
@@ -374,8 +457,11 @@ function renderTradeFilter() {
     `<tr><td>${t("Max. level requirement")}</td><td class="v">${r.max_level}</td></tr>` +
     `<tr><td>${t("Max. requirements")}</td><td class="v">Str ${r.max_strength} · Dex ${r.max_dexterity} · Int ${r.max_intelligence}</td></tr></table>` +
     (f.runes_on_worn_item?.length ? `<div class="note">${esc(t("Runes on the worn item come off with it and can be socketed again: {lines}", { lines: f.runes_on_worn_item.join("; ") }))}</div>` : "") +
+    (f.attribute_swap ? `<div class="note">${esc(t("Instead of the missing attributes on the item") + ": " + swapText(f.attribute_swap))}</div>` : "") +
+    (f.only_source_of_leech || []).map((x) => `<div class="note">${esc(leechWarning(x))}</div>`).join("") +
     `<div class="line" style="margin-top:10px"><button class="btn primary small" id="tfCopy">${t("Copy as text")}</button>` +
     `<a class="btn small" href="https://www.pathofexile.com/trade2" target="_blank" rel="noopener noreferrer">${t("Open the trade site")}</a></div></section>` +
+    `<section class="panel" id="tfLink"></section>` +
     `<section class="panel"><h2>${t("Minimum values")}</h2>${f.minimum_values.length ? rows(f.minimum_values) : `<div class="empty">${t("No gap opens with this slot empty.")}</div>`}</section>` +
     (f.keep_from_worn_item.length ? `<section class="panel"><h2>${t("Keep from the worn item")}</h2>${rows(f.keep_from_worn_item)}</section>` : "") +
     [["weighted_sum_damage", t("by damage")], ["weighted_sum_defence", t("by EHP")]].map(([k, label]) => f[k]?.length ?
@@ -384,7 +470,27 @@ function renderTradeFilter() {
       `</table><div class="note">${t("Weight 1 is the most valuable modifier per point. Set the minimum of the sum yourself.")}` +
       (k === "weighted_sum_defence" && f.left_out_of_weights?.length ? ` ${esc(t("Left out because the main skill already lacks mana: damage taken from mana."))}` : "") + `</div></section>` : "").join("") + `</div>`;
   el.innerHTML = h;
+  renderTradeLink();
   $("tfCopy").onclick = async () => { try { await navigator.clipboard.writeText(tradeFilterText(f)); showNotice(t("Filter copied")); } catch {} };
+}
+// A ready search: a plain link that the player opens; the tool itself never calls the trade site
+function renderTradeLink() {
+  const el = $("tfLink"), l = S.tf.link;
+  if (!l || !l.plain) {
+    el.innerHTML = `<h2>${t("Search on the trade site")}</h2><div class="empty">${t(l?.no_league ? "The league is not known yet. Press Reload to import the character from the game." : "No link for this slot.")}</div>`;
+    return;
+  }
+  const x = S.tfRarity && l.rarity || l.plain, n = (v) => fmt(v, v % 1 ? 1 : 0);
+  const rows = (list) => `<table class="t">` + list.map((s) => `<tr><td><code>${esc(s.stat)}</code></td><td class="v">≥&nbsp;${n(s.min)}</td></tr>`).join("") + `</table>`;
+  el.innerHTML = `<h2>${t("Search on the trade site")}<span class="sub">${esc(l.league)}</span></h2>` +
+    (x.minimum.length ? `<div class="muted">${t("Must have")}</div>${rows(x.minimum)}` : "") +
+    (x.some_of ? `<div class="muted" style="margin-top:10px">${esc(t(x.some_of.by === "damage" ? "At least {n} of these, for damage" : "At least {n} of these, for EHP", { n: x.some_of.count }))}</div>${rows(x.some_of.stats)}` : "") +
+    (x.not_in_link.length ? `<div class="note">${esc(t("Not in the link, set it yourself: {list}", { list: x.not_in_link.join("; ") }))}</div>` : "") +
+    `<div class="note">${t("Instant buyout and in person. Life and energy shield: 60 % of the worn item, so that something is found. Everything can be changed on the trade site.")}</div>` +
+    (Object.keys(x.attribute_limits).length ? `<div class="note">${esc(t("Attribute limits as on the worn base: {list}. The trade site may hide items that do not need these attributes; delete the limits there to see them.", { list: Object.entries(x.attribute_limits).map(([a, v]) => `${a[0].toUpperCase() + a.slice(1)} ≤ ${v}`).join(", ") }))}</div>` : "") +
+    (l.rarity ? `<label class="line" style="margin-top:10px"><input type="checkbox" id="tfRarity"${S.tfRarity ? " checked" : ""}> ${t("With item rarity")}</label>` : "") +
+    `<div class="line" style="margin-top:10px"><a class="btn primary small" id="tfOpen" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${t("Search on the trade site")}</a></div>`;
+  if (l.rarity) $("tfRarity").onchange = (e) => { S.tfRarity = e.target.checked; renderTradeLink(); };
 }
 function renderJewel(r, c) {
   const opts = c.options || [];
@@ -431,7 +537,7 @@ function gemSocketOptions(skill) {
 }
 // Mana cost per second of the skill before and after a change (matters when mana runs short)
 const manaNote = (g, x) => (g.manaPerSecond != null && x.manaPerSecond != null && Math.abs(x.manaPerSecond - g.manaPerSecond) >= 0.5)
-  ? ` · ${esc(t("mana {a} → {b}/s", { a: fmt(g.manaPerSecond, 1), b: fmt(x.manaPerSecond, 1) }))}` : "";
+  ? ` · ${esc(t("mana {a} → {b}/s", { a: fmt(g.manaPerSecond, 1), b: fmt(x.manaPerSecond, 1) }) + (x.mana?.cost ? ` (${manaValue(...manaRaw(x.mana))})` : ""))}` : "";
 // Gem text PoB does not calculate (unmappedStats from the Lua side)
 const ncText = (nc) => ((nc.lines || []).filter((l) => l.trim()).join("; ") || (nc.ids || []).join(", "));
 function manaPanel(g) {
@@ -616,6 +722,7 @@ async function saveQuest(values) {
   setBusy("Saving quest progress", true);
   try {
     S.quests = await call(api("quests"), { values });
+    S.buildVer = null;   // this page already shows the change
     // Every number depends on these settings: reload the build and drop results calculated before
     Object.assign(S, { ps: null, gems: null, cmp: null, nodeEval: {} });
     S.ov = await call(api("overview"));
@@ -998,7 +1105,7 @@ function stepText(line) {
   return "";
 }
 const TOOL_NAMES = {
-  build_overview: "build overview", compare_item: "item comparison", suggest_passives: "passive suggestions",
+  build_overview: "build overview", compare_item: "item comparison", suggest_passives: "passive suggestions", anoint_options: "anoints",
   evaluate_passive: "passive node", gem_options: "support gems", find_weak_spots: "weak spots",
   show_plan: "upgrade plan", add_plan_entry: "plan entry", update_plan_entry: "plan entry", remove_plan_entry: "plan entry",
 };
@@ -1055,6 +1162,9 @@ $("chatReset").onclick = async () => { try { await call(api("chat/reset"), {}); 
 /* ---------- Tree: drawn like PoB's window, with PoB's own graphics ---------- */
 const cv = $("treeCv"), cx = cv.getContext("2d");
 let byId = new Map(), sheets = {}, tview = null, drawQueued = false;
+// true once the user moved or zoomed the tree; then a refresh keeps their view, otherwise the tree stays
+// centred on the allocated passives (e.g. an OBS source nobody touches)
+let userView = false;
 
 async function loadTree() {
   if (!S.char || S.tree) return;
@@ -1080,7 +1190,46 @@ async function loadPassives() {
   try { S.ps = { key, ...(await call(api("passives") + "?max_points=" + S.pts)) }; }
   catch (e) { S.ps = { key, error: e.message }; }
   setBusy("Rating reachable passives", false);
+  if (!userView) tview = null;   // the home view includes the suggested paths: fit it again now that they are known
   renderInspector(); queueDraw();
+  loadExtras();
+}
+// Jewel sockets and anoints: the same for every number of points, so they load once per build
+async function loadExtras() {
+  if (S.extras) return;
+  const mine = S.extras = { sockets: { busy: true }, anoints: { busy: true } };
+  for (const k of ["sockets", "anoints"]) {
+    try { mine[k] = await call(api(k)); } catch (e) { mine[k] = { error: e.message }; }
+    if (S.extras !== mine) return;   // another character or build meanwhile
+    if (S.view === "tree") renderInspector();
+  }
+}
+// Passives PoB rates with 0: their gain holds for one Ambush hit only, so they never share a list with DPS values
+function ambushHtml(r, rowOf) {
+  const a = r?.ambush; if (S.focus !== "damage" || !a || !(a.rated?.length || a.textOnly?.length)) return "";
+  return `<h3>${t("For Ambush and Darkness")}</h3>` + (a.rated || []).slice(0, 5).map((n) => rowOf(n, pct(n.ambushPercent),
+      (n.onlyHighAlert ? `<div class="cond">${t("Only against an enemy on High Alert.")}</div>` : "") + (n.notRated ? `<div class="cond">${esc(t("Not in the number: {lines}", { lines: n.notRated.join("; ") }))}</div>` : ""))).join("") +
+    (a.textOnly || []).slice(0, 4).map((n) => rowOf(n, "?", `<div>${esc(n.stats.join("; "))}</div>`)).join("") +
+    `<div class="note">${esc(t("Own estimate for one Ambush hit of {skill} with full Darkness ({n}), not Path of Building's DPS. Do not compare it with the lists above. ? = no number possible.", { skill: r.mainSkill, n: a.now.darkness }))}</div>`;
+}
+function extrasHtml() {
+  const x = S.extras; if (!x || S.focus === "none") return "";
+  const def = S.focus === "defence", busy = `<div class="busy-line"><span class="dot busy"></span>${t("Calculating…")}</div>`;
+  const list = (r, rows) => r.busy ? busy : r.error ? `<div class="err">${esc(r.error)}</div>` : rows();
+  const row = (id, name, gain, detail) => `<div class="sug" data-node="${id}" tabindex="0"><span class="i">◆</span><span class="n">${esc(name)}</span><span class="g">${pct(gain)}</span><span class="d">${detail}</span></div>`;
+  const gainRow = (id, name, gain, detail) => row(id, name, 0, detail).replace(/<span class="g">.*?<\/span>/, `<span class="g">${gain}</span>`);
+  const points = (n) => n === 1 ? t("{n} point", { n: 1 }) : t("{n} points ", { n }).trim();
+  const key = def ? "defence" : "damage", j = x.sockets[key + "Jewel"];
+  return ambushHtml(S.ps, (n, gain, more) => gainRow(n.id, n.name, gain, points(n.points) + (n.via?.length ? esc(t(" · via {list}", { list: n.via.join(", ") })) : "") + more)) + `<h3>${t("Free jewel sockets")}</h3>` + list(x.sockets, () => !(x.sockets.sockets || []).length || !j ? `<div class="empty">${t("None within 4 points.")}</div>`
+    : x.sockets.sockets.slice(0, 3).filter((s) => s[key]).map((s) => row(s.id, t("near {name}", { name: s.near }), def ? s[key].ehpPercent : s[key].dpsPercent,
+        s.allocated ? t("allocated and empty") : s.points === 1 ? t("{n} point", { n: 1 }) : t("{n} points ", { n: s.points }).trim())).join("") +
+      `<div class="note">${esc(t("With this rare jewel (three best modifiers, average rolls): {jewel}", { jewel: `${j.base}: ${j.lines.join(", ")}` }))}</div>`) +
+    `<h3>${t("Anoint on the amulet")}</h3>` + list(x.anoints, () => (x.anoints.wornName ? `<div class="sub">${esc(t("Worn: {name}", { name: x.anoints.wornName }) +
+        (x.anoints.worn ? ` (${pct(def ? x.anoints.worn.ehpPercent : x.anoints.worn.dpsPercent)})` : ""))}</div>` : "") +
+      ((def ? x.anoints.bestForDefence : x.anoints.bestForDamage) || []).slice(0, 5).map((a) => row(a.id, a.name, def ? a.ehpPercent : a.dpsPercent,
+        `${def ? "DPS" : "EHP"} ${pct(def ? a.dpsPercent : a.ehpPercent)} · ${esc(a.emotions.join(", "))}${condNotes(a)}`)).join("") +
+      `<div class="note">${t("Compared with the amulet without an anoint. Notables for Ambush, Darkness, Shades or Stealth are missing here: PoB does not calculate them.")}</div>`) +
+    (x.anoints.ambush ? ambushHtml(x.anoints, (n, gain, more) => gainRow(n.id, n.name, gain, esc((n.emotions || []).join(", ")) + more)).replace(t("For Ambush and Darkness"), t("Anoints for Ambush and Darkness")) : "");
 }
 // Conditions PoB counts as always met (or never) for a passive; from passives.lua
 function condText(c) {
@@ -1091,7 +1240,8 @@ function condText(c) {
   return t({ critNever: "Counted as never active: you crit too often for it.", critAlways: "Counted as always active: you crit regularly.",
     fullLife: "Only on Full Life. Counted because the configuration says you always are.",
     manaShort: "Takes damage from mana, but the main skill already lacks {n} mana per second, so the mana pool is rarely full in a fight.",
-    rareUnique: "Only against rare and unique enemies." }[c.kind] || c.kind, { n: fmt(c.manaMissingPerSecond, 1) });
+    rareUnique: "Only against rare and unique enemies.",
+    notHit: "Only while you have not been hit in the last 4 seconds. Path of Building counts it as always active." }[c.kind] || c.kind, { n: fmt(c.manaMissingPerSecond, 1) });
 }
 const condNotes = (x) => (x.conditions || []).map((c) => `<div class="cond">${esc(condText(c))}</div>`).join("");
 function sugList() {
@@ -1148,7 +1298,7 @@ function drawTree() {
   if (!tview) tview = homeView();
   if (S.focusNode != null) {            // "Show in tree" from another view
     const fn = byId.get(S.focusNode); S.focusNode = null;
-    if (fn) { tview = fitView([fn], 1400); renderInspector(); }
+    if (fn) { userView = true; tview = fitView([fn], 1400); renderInspector(); }
   }
   tview.h = tview.w * box.height / box.width;
   const dpr = cv.width / box.width, s = cv.width / tview.w;
@@ -1274,6 +1424,7 @@ function zoomAt(f, sx, sy) {           // f < 1 zooms in; (sx, sy) is the screen
     const c = center(), d = dist(), u = tview.w / cv.getBoundingClientRect().width;
     if (start) moved = Math.max(moved, Math.hypot(e.clientX - start.x, e.clientY - start.y));
     tview = { ...tview, x: tview.x - (c.x - last.c.x) * u, y: tview.y - (c.y - last.c.y) * u };
+    if (moved >= 10 || (d && last.d)) userView = true;
     if (d && last.d) zoomAt(last.d / d, c.x, c.y); else queueDraw();
     last = { c, d };
   });
@@ -1293,11 +1444,11 @@ function zoomAt(f, sx, sy) {           // f < 1 zooms in; (sx, sy) is the screen
   };
   cv.addEventListener("pointerup", end);
   cv.addEventListener("pointercancel", end);
-  cv.addEventListener("wheel", (e) => { if (!tview) return; e.preventDefault(); zoomAt(e.deltaY > 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
-  cv.addEventListener("dblclick", () => { if (S.tree?.nodes) { tview = homeView(); queueDraw(); } });
+  cv.addEventListener("wheel", (e) => { if (!tview) return; e.preventDefault(); userView = true; zoomAt(e.deltaY > 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+  cv.addEventListener("dblclick", () => { if (S.tree?.nodes) { userView = false; tview = homeView(); queueDraw(); } });
 })();
-$("tFit").onclick = () => { if (S.tree?.nodes) { tview = homeView(); queueDraw(); } };
-$("tAsc").onclick = () => { const a = S.tree?.nodes?.filter((n) => n.asc); if (a?.length) { tview = fitView(a); queueDraw(); } };
+$("tFit").onclick = () => { if (S.tree?.nodes) { userView = false; tview = homeView(); queueDraw(); } };
+$("tAsc").onclick = () => { const a = S.tree?.nodes?.filter((n) => n.asc); if (a?.length) { userView = true; tview = fitView(a); queueDraw(); } };
 const zoomBtn = (f) => { if (!tview) return; const b = cv.getBoundingClientRect(); zoomAt(f, b.left + b.width / 2, b.top + b.height / 2); };
 $("tIn").onclick = () => zoomBtn(1 / 1.6);
 $("tOut").onclick = () => zoomBtn(1.6);
@@ -1339,6 +1490,7 @@ function renderInspector() {
         `${s.attributeNodesOnPath ? t(s.attributeNodesOnPath > 1 ? " · {n} attribute nodes (+5 of your choice, not counted)" : " · {n} attribute node (+5 of your choice, not counted)", { n: s.attributeNodesOnPath }) : ""}${condNotes(s)}</span></div>`;
     }).join("");
   }
+  html += extrasHtml();
   const n = S.sel != null ? byId.get(S.sel) : null;
   html += `<h3>${n ? t("Selected node") : t("Tap a node to see what it does")}</h3>`;
   if (n) {
@@ -1355,6 +1507,8 @@ function renderInspector() {
           (r.pointsFreedIfRemoved > 1 ? `<div class="note">${t("Includes every node that is only connected through it.")}</div>` : "")
         : `<div>${t("{n} point(s) with path: DPS {dps}, EHP {ehp}", { n: r.points,
             dps: `<b class="${sign(r.dpsPercent)}">${pct(r.dpsPercent)}</b>`, ehp: `<b class="${sign(r.ehpPercent)}">${pct(r.ehpPercent)}</b>` })}</div>`;
+      if (r.mana?.cost && ev.manaNow && Math.abs(manaRaw(r.mana)[0] - manaRaw(ev.manaNow)[0]) >= 0.5)
+        html += `<div class="note">${esc(`${manaText(...manaRaw(r.mana))} (${t("now")}: ${manaValue(...manaRaw(ev.manaNow))})`)}</div>`;
       html += condNotes(r);
     }
     else if (n.t !== "c" && n.t !== "j" && !n.asc) html += `<button class="btn" id="evalBtn">${n.a ? t("What would removing it cost?") : t("What would it give?")}</button>`;
@@ -1362,12 +1516,16 @@ function renderInspector() {
   }
   if (S.ps?.note && S.focus !== "none") html += `<div class="note">${esc(t(S.ps.note))}</div>`;
   el.innerHTML = html;
-  el.querySelectorAll(".sug").forEach((d) => {
+  el.querySelectorAll("[data-node]").forEach((d) => {
+    const pick = () => { S.focusNode = +d.dataset.node; S.sel = S.focusNode; queueDraw(); };
+    d.onclick = pick; d.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
+  });
+  el.querySelectorAll(".sug[data-i]").forEach((d) => {
     const pick = () => {
       const i = +d.dataset.i;
       S.sug = S.sug === i ? null : i;
       const s = sugList()[i];
-      if (S.sug != null && s) { S.sel = s.id; const ns = s.ids.map((x) => byId.get(x)).filter(Boolean); if (ns.length) tview = fitView(ns, 1400); }   // with room around the path
+      if (S.sug != null && s) { S.sel = s.id; const ns = s.ids.map((x) => byId.get(x)).filter(Boolean); if (ns.length) { userView = true; tview = fitView(ns, 1400); } }   // with room around the path
       renderInspector(); queueDraw();
     };
     d.onclick = pick; d.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
@@ -1387,8 +1545,9 @@ async function pickChar(name) {
   S.char = name; localStorage.setItem("char", name);
   $("charSub").textContent = "";
   const keepError = S.refreshing === false && S.error;  // an import error stays visible after the reload
-  Object.assign(S, { ov: null, tree: null, ps: null, sug: null, sel: null, gems: null, cmp: null, slots: null, tf: null, plan: null, quests: null, hist: null, heatData: null, error: keepError || null });
-  tview = null;
+  Object.assign(S, { ov: null, tree: null, ps: null, extras: null, sug: null, sel: null, gems: null, cmp: null, slots: null, tf: null, plan: null, quests: null, hist: null, heatData: null, error: keepError || null });
+  tview = null; userView = false;
+  S.buildVer = null;   // the next check takes the version this page now shows
   $("view-items").dataset.ready = "";
   renderView(); renderStatus(); loadChat();
   setBusy("Loading the build", true);
@@ -1406,6 +1565,37 @@ async function pickChar(name) {
   if (S.view === "craft") CR.bases ? craftLoad() : loadCraft();
 }
 $("charSel").onchange = (e) => pickChar(e.target.value);
+
+// Every open page (browser, widget, OBS source) follows the build: when it changed (Reload in any page, an import
+// from elsewhere, Path of Building saving the file, quest progress), the data is loaded again in place,
+// without reloading the page and without blanking what is shown meanwhile.
+async function refreshInPlace() {
+  const keep = userView ? tview : null;
+  let ov, tree = null;
+  try { ov = await call(api("overview")); } catch { return; }
+  if (S.tree && !S.tree.error) { try { tree = await call(api("tree")); } catch { /* keep the old tree */ } }
+  Object.assign(S, { ov, ps: null, extras: null, sug: null, gems: null, slots: null, tf: null, plan: null, quests: null, hist: null, heatData: null });
+  if (tree && tree.version === S.tree.version) {
+    S.tree = tree; byId = new Map(tree.nodes.map((n) => [n.id, n]));
+    tview = keep;                      // null: centred on the allocated passives again (homeView)
+    loadPassives(); loadHeat();
+  } else if (S.tree) { S.tree = null; tview = null; if (S.view === "tree") loadTree(); }
+  $("charSub").textContent = ov.error ? "" : t("{class}, level {level}", { class: ov.ascendancy || t(ov.class), level: ov.level });
+  loadHistory(); renderView(); renderStatus(); queueDraw();
+  if (S.view === "plan") loadPlan();
+  if (S.view === "quests") loadQuests();
+  if (S.view === "items") loadSlots();
+  CR.data = null; CR.ev = null;
+  if (S.view === "craft") CR.bases ? craftLoad() : loadCraft();
+}
+setInterval(async () => {
+  if (!S.char || S.refreshing || S.busy.size) return;
+  try {
+    const v = await call(api("version")), key = `${v.build}|${v.quests}`;
+    if (S.buildVer == null) S.buildVer = key;
+    else if (key !== S.buildVer) { S.buildVer = key; await refreshInPlace(); }
+  } catch { /* server restarting */ }
+}, 3000);
 function fillChars(selected) {
   $("charSel").innerHTML = S.chars.map((c) => `<option>${esc(c)}</option>`).join("");
   if (selected) $("charSel").value = selected;
@@ -1499,6 +1689,8 @@ $("reloadBtn").onclick = async () => {
     const r = await call(api("refresh"), {});
     S.notice = r.imported ? (r.changes.length ? t("Imported: {list}", { list: r.changes.join(", ") }) : t("Imported, no changes"))
       : (r.buildChanged ? "" : t("Build file unchanged"));
+    const skipped = r.importInfo?.skipped || [];
+    if (skipped.length) S.error = t("Path of Building left out items it cannot place, so they are missing from every number: {list}", { list: skipped.join("; ") });
   } catch (e) { S.error = e.message; }
   setBusy("Importing the character", false);
   S.refreshing = false; $("reloadBtn").disabled = false;

@@ -4,6 +4,7 @@
 #   setup.cmd -Model qwen3:14b     a different language model
 #   setup.cmd -SkipOllama          do not install Ollama or download a model
 #   setup.cmd -Autostart           start the assistant automatically when you log in
+#   setup.cmd -ExiledExchange      also install Exiled Exchange 2 (price checks; optional, see README)
 #   setup.cmd -PobDev              use Path of Building's development branch (newest fixes, not yet released)
 #
 # What it does, all inside this folder unless noted:
@@ -17,6 +18,7 @@ param(
     [switch]$SkipOllama,
     [switch]$SkipPoB,
     [switch]$PobDev,
+    [switch]$ExiledExchange,
     [switch]$Autostart
 )
 $ErrorActionPreference = "Stop"
@@ -183,6 +185,15 @@ dir = "characters"
 language = "$Language"
 "@ | ForEach-Object { [IO.File]::WriteAllText($config, $_, (New-Object Text.UTF8Encoding($false))) }  # no BOM: TOML readers reject it
     Info "config.toml written (model $Model, language $Language)."
+}
+
+# ---------- Exiled Exchange 2 (optional) ----------
+if ($ExiledExchange) {
+    Step "Exiled Exchange 2"
+    Info "A separate program by its own authors: https://github.com/Kvan7/Exiled-Exchange-2"
+    Info "It queries the trade site through endpoints Grinding Gear Games does not document. Such tools have been"
+    Info "tolerated for years, but they are not approved; you use it at your own risk."
+    if ((Run-Native $Python @("-m", "poe2_assistant.exchange")) -ne 0) { throw "Exiled Exchange 2 could not be installed." }
 }
 
 # ---------- 5. Autostart (optional) ----------

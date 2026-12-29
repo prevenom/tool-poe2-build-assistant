@@ -110,7 +110,7 @@ def main() -> int:
     except config.ConfigError as e:
         sys.exit(str(e))
     if a.no_updates:
-        cfg.update_pob = cfg.update_tool = False
+        cfg.update_pob = cfg.update_tool = cfg.update_exchange = False
     if a.serve:
         from .server import serve
         serve(cfg, a.host, a.port)

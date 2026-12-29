@@ -5,7 +5,9 @@ It runs entirely on your own machine: a local language model (via [Ollama](https
 does not calculate anything itself, it calls [Path of Building (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)
 as a tool. So the numbers always come from PoB, never from the model's memory.
 
-> Status: version 0.7.1. Build overview, character import, item comparison and crafting, passive points and respec, support gems, the upgrade plan and a browser UI with the passive tree work.
+> Status: version 0.7.1, with newer features on `main`. Build overview, character import, item comparison and crafting, passive points and respec, support gems, the upgrade plan and a browser UI with the passive tree work.
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
 ## Purpose
 
@@ -14,7 +16,8 @@ For players who want to make build decisions with real numbers without operating
 - Paste an item from the game → comparison with the equipped item (damage per skill, life, EHP, resistances, attributes) → recommendation
 - Use, craft or sell: a pasted item's modifiers are recognised with tier (and the best tier its item level allows), prefix or suffix, and free slots. The tool shows what the best modifier for each free slot would add, the weakest modifier to replace, and how many top-tier modifiers it has. It knows no prices: for selling it points to the trade site, where you search yourself.
 - What a replacement needs: for every equipped slot, the resistances and attributes the build would miss with that slot empty (the minimum a replacement must bring, e.g. for a trade search), and the life, EHP and damage the item carries
-- Trade filter per slot: item class, maximum level and attribute requirements, minimum resistances and attributes (as the trade site's pseudo stats), what to keep from the worn item (life, movement speed, …) and weights for two weighted sums (damage and defence) of the most valuable modifiers, to copy as text. The tool never searches the trade site: you search and buy yourself
+- Trade filter per slot: item class, maximum level and attribute requirements, minimum resistances and attributes (as the trade site's pseudo stats), what to keep from the worn item (life, movement speed, …) and weights for two weighted sums (damage and defence) of the most valuable modifiers, to copy as text. **Search on the trade site** opens the site in your browser with these filters already set (optionally with item rarity). The tool never searches the trade site itself: you click the link, search and buy yourself
+- Price check (optional): [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2), a separate program, shown next to the item comparison; see [Exiled Exchange 2](#exiled-exchange-2-optional)
 - Paste a jewel → tried in every jewel socket of the passive tree that is allocated or a few points away (path included)
 - Summarise the build and point out weaknesses. The overview lists mechanics of the build that PoB does not calculate (Ambush, Darkness, Stealth, Jagged Edge shards and others), so they are not missing from the number unnoticed
 - Realistic conditions: if the main skill crits so often that 4 seconds without a crit are rare (25 % or less), the tool switches PoB's "Have you Crit Recently?" on and says so, because bonuses for "no Critical Hit recently" would otherwise be counted as always active
@@ -22,6 +25,9 @@ For players who want to make build decisions with real numbers without operating
 - Quest progress: tick the quest rewards you have and set the current act; every calculation uses them. They are stored per character in `quests.json` and laid over the build's Configuration settings, so a re-import in PoB does not reset them. PoB's quest list after Act 4 does not match PoE2 1.0 yet, so those entries are replaced by the tool's own 1.0 list (`lua/quests_1_0.lua`: Act 5 and endgame boons), applied as a Custom Modifier group. Path of Building removed its quest options in December 2026 (dev branch); with such a version the tool applies acts 1 to 4 from its own list as well (`lua/quests_act1_4.lua`, taken from PoB's earlier data), and takes over the choices an older PoB saved in the build. Newer PoB versions import quest rewards as free passive nodes, exactly as the character has them in game; when the build has such nodes, the tool adds no quest rewards and the Quests view only shows them (the act penalty stays adjustable).
 - Item crafting: choose a base type and item level, add up to 3 prefixes and 3 suffixes (jewels: 2 and 2, tried in a passive tree socket of your choice, path included; flasks and charms: 1 and 1, calculated while in use, with their own values such as life recovered, duration and charges) (normal, essence and desecrated modifiers from PoB's data, with tiers) and compare the result with the worn item. Weapons and armour get sockets up to their base's limit, with any rune or soul core PoB allows there; each one's gain is shown in the list. Each modifier names the essences that guarantee it (and which tier they give). An omen panel lists the crafting omens that fit the item as it stands (for example the one that makes the next Exalted Orb add only a suffix when the prefixes are full), with all crafting omens to look up; omen effects come from poe2db.tw, because PoB has no omen data. The modifier list shows what each modifier would add, sortable by damage, EHP, life, resistances and more. The assistant can name the best modifiers for a slot.
 - More support sockets: the best combination of supports for that many sockets, calculated together; supports that add no damage are replaced first. The tool names the Jeweller's Orb needed (Lesser for the 3rd socket, Greater for the 4th, Perfect for the 5th; at most 5)
+- Anoint: rates every notable an amulet can allocate by damage and EHP, with the distilled emotions it needs (no prices), and points out an amulet without one
+- For Ambush and Darkness: passives and anoints PoB counts as 0, in a list of their own with an own estimate for one Ambush hit, never mixed with DPS
+- Free jewel sockets: the empty ones within 4 points and what a good rare jewel (three best modifiers, average rolls) would add there
 - Respec: what every allocated passive is worth, the best reachable targets per point (up to 7 points away) and a respec suggestion that keeps the tree connected. Nodes whose mechanic PoB does not calculate (Ambush, Darkness, Stealth, Shades, Shadowcloak, Glory, Jagged Edge shards, High Alert, Impale) are marked and never suggested for removal.
 - Stat weights: what a modifier (e.g. +50 life, 10 % attack speed) would add to damage, EHP and the mana balance; without input a standard set
 - Item bases: the same modifiers on every base of a weapon or armour class, to pick the best base
@@ -66,9 +72,14 @@ User ── question / item text ──▶ agent.py ──▶ Ollama (language m
 | `src/poe2_assistant/builds.py` | Character folders and build files |
 | `src/poe2_assistant/poe_api.py`, `importer.py` | Character import from the Path of Exile API with PoB's login |
 | `src/poe2_assistant/updater.py` | Updates the installed Path of Building and the tool itself |
+| `src/poe2_assistant/exchange.py` | Exiled Exchange 2 as an optional companion: install, start, its stat list |
+| `src/poe2_assistant/trade_link.py` | The link that opens the trade site with a slot's filters set (no request to the site) |
 | `src/poe2_assistant/history.py` | Build history (a snapshot whenever the build file changed) |
 | `src/poe2_assistant/agent.py` | Conversation loop with Ollama, system prompt, item detection |
 | `src/poe2_assistant/tools.py` | Tools for the model; condenses PoB's results |
+| `src/poe2_assistant/knowledge.py`, `estimates.py`, `knowledge_data/` | [Knowledge base](docs/knowledge-base.md) for mechanics PoB does not calculate, with own estimates (Shadow only so far) |
+| `src/poe2_assistant/analysis.py` | [Build analysis](docs/knowledge-base.md#build-analysis): what a build lives on, contradictions, bottlenecks, wasted modifiers (Shadow only so far) |
+| `src/poe2_assistant/combat.py` | [Simulated boss fight](docs/knowledge-base.md#simulated-fight) with Stealth, Ambush, Darkness, Shades and Eclipse (Shadow only so far) |
 | `src/poe2_assistant/plan.py` | Upgrade plan per character (`plan.json`, readable copy `plan.md`) |
 | `src/poe2_assistant/pob.py` | Calls the Lua scripts and reads the JSON result |
 | `src/poe2_assistant/lua_runner.py` | Starts PoB without a window (one process per call) |
@@ -76,7 +87,7 @@ User ── question / item text ──▶ agent.py ──▶ Ollama (language m
 | `src/poe2_assistant/web/` | Browser UI (plain HTML, CSS and JavaScript, no build step) |
 | `src/poe2_assistant/lua/` | Lua scripts that run inside PoB, e.g. `build_info.lua`, `compare_item.lua`, `craft.lua`, `passives.lua`, `gems.lua`, `tree.lua`, `jewels.lua`, `import.lua`; `common.lua` holds shared code (quest rewards, conditions) |
 | `docs/` | Technical documentation, e.g. [how to add a tool](docs/adding-a-tool.md) |
-| `AGENTS.md` | Instructions for AI agents (Claude Code, Codex, Cursor, Copilot and others): installing the tool, using its HTTP and Python API for a character, and working on the code. `CLAUDE.md` points to it |
+| `AGENTS.md` | Instructions for AI agents (Claude Code, Codex, Cursor, Copilot and others): installing the tool, using its HTTP and Python API for a character, which tool answers which question, and working on the code. `CLAUDE.md` points to it |
 | `tests/` | Tests that need neither PoB nor Ollama |
 | `config.example.toml` | Example configuration (contains no credentials) |
 
@@ -91,7 +102,7 @@ User ── question / item text ──▶ agent.py ──▶ Ollama (language m
 
 ## Setup
 
-Asking an AI agent to set it up or use it for you? Point it to [AGENTS.md](AGENTS.md): it has the installation without prompts, the full HTTP and Python API, and the rules the agent must follow.
+Asking an AI agent to set it up or use it for you? Point it to [AGENTS.md](AGENTS.md): it has the installation without prompts, the HTTP and Python API, which tool answers which question, and the rules the agent must follow.
 
 Windows 10 or 11. Everything is set up automatically; nothing else needs to be installed first.
 
@@ -108,7 +119,7 @@ Windows 10 or 11. Everything is set up automatically; nothing else needs to be i
    and import your character by its name in game.
 5. **After an update, run `restart.cmd`.** It stops the running assistant on port 8766 (only this tool's
    Python, nothing else on that port), closes its `start.cmd` window and starts it again in a new window, so it
-   also works when started from a script without a console.
+   also works when started from a script without a console. It opens no new browser tab: open pages reconnect by themselves.
 
 Options: `setup.cmd -Model qwen3:14b` (another model), `-PobDev` (Path of Building's development branch with
 fixes that are not released yet; numbers can differ from the release), `-SkipOllama` (use an Ollama you set up yourself),
@@ -117,6 +128,18 @@ fixes that are not released yet; numbers can differ from the release), `-SkipOll
 Manual setup: copy `config.example.toml` to `config.toml`, point `[pob] path` to a Path of Building (PoE2)
 folder that contains `runtime\` and `src\`, and start with `PYTHONPATH=src python -m poe2_assistant --serve`
 (Python 3.11 or newer, no extra packages).
+
+### Exiled Exchange 2 (optional)
+
+`setup.cmd -ExiledExchange` adds [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT), the price checker many players know. It is used like Path of Building: its own program from its official releases (checked against the published checksum), in `ee2\`, nothing of it copied or rebuilt here.
+
+- **Items → Price check** hands the pasted item to it and shows its price window next to the comparison, in the look of this tool; it starts the program if needed (local port 8770). Its page passes through a small relay on this PC (port 8771) that only adds a style sheet and the hand-over. While it runs, its hotkeys and overlay work in the game too.
+- League and other settings are its own: Shift + Space in the game. If it searches another league than the one your character plays in (known since the last Reload from the game), the tool warns and links to the page where you change it.
+- Above the price window the tool names the modifiers that probably decide the price. Exiled Exchange 2 itself ticks only life and resistances of a rare item; the tool also ticks modifiers of tier 1 and 2 (tiers from Path of Building). Tick or untick what you like, then press Search.
+- It serves a list of the trade site's stats. With it, the trade filter marks stats that exist twice as **(Local)** where the item has the local version (for example `+# to Armour (Local)` on boots). The list is kept after the first start.
+- It updates with the other updates, while it is not running; `[updates] exiled_exchange = false` turns that off.
+
+It queries the trade site through endpoints that Grinding Gear Games does not document. Such tools have been tolerated for years, but GGG does not approve any; you use it at your own risk. This tool itself sends no request to the trade site.
 
 ### Branches
 
@@ -173,12 +196,14 @@ poe2-assistant --ask "Summarise my build briefly."
 - **Answer language:** set `[assistant] language` in `config.toml`, e.g. `"German"`.
 - **New tool:** see [docs/adding-a-tool.md](docs/adding-a-tool.md).
 - **Tests:** `python -m unittest discover -s tests`
+- **Question catalogue:** `python tests/ask_questions.py <build.xml>` asks the local model and checks the answers (needs PoB and Ollama)
 - **Run time:** every PoB call reloads the build (about 3 seconds); an answer takes 15–35 seconds in total.
 
 ## Known limitations
 
 - **Minion builds:** for a minion skill, "damage" is the minions' DPS as PoB calculates it (the player's own is 0 there).
-- The list of **mechanics PoB does not calculate** (Ambush, Darkness, Stealth and others) names the ones known so far; most come from the Shadow's tree. For other classes, such effects are caught when PoB has no calculation for a gem's stat, and otherwise not: compare the numbers with the game.
+- The list of **mechanics PoB does not calculate** (Ambush, Darkness, Stealth and others) names the ones known so far; most come from the Shadow's tree. For other classes, such effects are caught when PoB has no calculation for a gem's stat, and otherwise not: compare the numbers with the game. [What PoB calculates](docs/pob-coverage.md) has the full count.
+- The **knowledge base**, the build analysis and the simulated fight cover the Shadow only. Everything PoB calculates works for every class; [AGENTS.md](AGENTS.md#playing-another-class-than-the-shadow) says how an AI agent should work with another class. Its estimates are ranges in "weapon hits", not DPS, and most have not been measured in game.
 - **Passive suggestions** rate each node on its own (with its path); the gains of several suggestions are not simply additive.
 - Small **attribute nodes** on a path are counted without a stat, because in game you choose +5 Str, Dex or Int for each.
 - **Ascendancy points** are not part of the suggestions.

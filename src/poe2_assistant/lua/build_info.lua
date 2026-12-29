@@ -22,6 +22,24 @@ for _, slotName in ipairs({ "Weapon 1", "Helmet", "Body Armour", "Gloves", "Boot
 	if not C.equipped(slotName) then emptySlots[#emptySlots + 1] = slotName end
 end
 
+-- Can the amulet still allocate a notable? Free jewel sockets: allocated ones and those up to 4 points away
+local amulet, noAnoint = C.equipped("Amulet"), nil
+if amulet then
+	noAnoint = not amulet.corrupted
+	for _, ml in ipairs(amulet.enchantModLines or {}) do
+		if ml.line:find("^Allocates ") then noAnoint = false end
+	end
+end
+local freeSockets = {}
+for id, node in pairs(build.spec.nodes) do
+	local slotName = "Jewel " .. id
+	if node.type == "Socket" and not node.ascendancyName and build.itemsTab.slots[slotName] and not C.equipped(slotName)
+		and (node.alloc or node.path and node.pathDist and node.pathDist <= 4) then
+		freeSockets[#freeSockets + 1] = node.alloc and 0 or node.pathDist
+	end
+end
+table.sort(freeSockets)
+
 C.emit({
 	class = build.spec.curClassName,
 	ascendancy = build.spec.curAscendClassName,
@@ -31,6 +49,8 @@ C.emit({
 	dps = C.dpsBySkill(calc),
 	equipment = equipment,
 	emptySlots = emptySlots,
+	amuletWithoutAnoint = noAnoint or nil,
+	freeJewelSockets = freeSockets,  -- points needed for each
 	skills = C.skillGroups(),
 	config = C.configSettings(),
 	mechanicsNotCalculated = C.uncalculatedMechanics(mainIdx, C.dps(base)),

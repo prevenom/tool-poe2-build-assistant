@@ -25,6 +25,25 @@ it.controls.charImportTreeClearJewels.state = true
 it.controls.charImportItemsClearSkills.state = true
 it.controls.charImportItemsClearItems.state = true
 it.controls.charImportItemsIgnoreWeaponSwap.state = false
+
+-- The API calls both places of Prospero's Coins "AssassinCoins" and numbers them with x. PoB's import knows
+-- "AssassinCoin1" and "AssassinCoin2" and leaves out everything else without a word
+for _, list in ipairs({ char.equipment or {}, char.jewels or {} }) do
+	for _, item in ipairs(list) do
+		if item.inventoryId == "AssassinCoins" then item.inventoryId = "AssassinCoin" .. ((item.x or 0) + 1) end
+	end
+end
+-- Items PoB still leaves out (unknown place or base) are reported instead of missing silently
+local skipped, importItem = {}, it.ImportItem
+it.ImportItem = function(self, itemData, slotName, ...)
+	local before = #build.itemsTab.itemOrderList
+	local res = importItem(self, itemData, slotName, ...)
+	if #build.itemsTab.itemOrderList == before and itemData.inventoryId ~= "Chakra" then
+		local name = itemData.name and #itemData.name > 0 and itemData.name .. ", " or ""
+		skipped[#skipped + 1] = { name = name .. tostring(itemData.typeLine or itemData.baseType), place = itemData.inventoryId }
+	end
+	return res
+end
 it:ImportPassiveTreeAndJewels(char)
 it:ImportItemsAndSkills(char)
 build.buildFlag = true
@@ -33,4 +52,4 @@ runCallback("OnFrame")
 local out = io.open(POBTOOL_ARGS[3], "wb")
 out:write(build:SaveDB("import"))
 out:close()
-C.emit({ ok = true, name = char.name, level = char.level, class = char.class })
+C.emit({ ok = true, name = char.name, level = char.level, class = char.class, skipped = skipped })

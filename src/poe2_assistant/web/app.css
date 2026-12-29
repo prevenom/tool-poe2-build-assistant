@@ -71,6 +71,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn { min-height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--fill);
        cursor: pointer; white-space: nowrap; transition: background .15s; }
 .btn:hover { background: var(--fill-2); }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+a.btn:not(.primary) { color: inherit; }
 .btn.primary { background: var(--amber); color: var(--on-amber); border-color: transparent; font-weight: 600; }
 .btn.primary:hover { background: #ffc164; }
 .btn.primary:disabled { opacity: .5; cursor: default; }
@@ -486,4 +488,21 @@ kbd { font: 500 11px var(--ui); padding: 2px 6px; border-radius: 6px; background
 }
 @media (prefers-contrast: more) {
   :root { --line: rgba(255, 255, 255, .22); --line-2: rgba(255, 255, 255, .34); --muted: rgba(242, 239, 232, .82); --glass-edge: 1px solid rgba(255, 255, 255, .35); }
+}
+
+/* Items: comparison on the left, the price window of Exiled Exchange 2 next to it (below it on narrow screens) */
+#view-items { container-type: inline-size; }
+.item-cols { display: grid; gap: 14px; align-items: start; }
+.item-cols > * { min-width: 0; }
+.price-panel { padding-bottom: 12px; }
+.price-hints > * { margin: 0 0 10px; }
+.price-hints a.btn { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
+.ee2 { display: block; width: 100%; height: 560px; border: 0; color-scheme: dark; }
+@container (min-width: 700px) {
+  .item-cols:has(> .price-panel:not([hidden])) {
+    grid-template: "form price" auto "result price" 1fr / minmax(0, 1fr) clamp(380px, 46%, 480px);
+  }
+  .item-cols:has(> .price-panel:not([hidden])) > .item-form { grid-area: form; }
+  .item-cols > .price-panel:not([hidden]) { grid-area: price; }
+  .item-cols:has(> .price-panel:not([hidden])) > #itemResult { grid-area: result; }
 }

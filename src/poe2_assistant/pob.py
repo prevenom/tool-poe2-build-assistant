@@ -81,6 +81,22 @@ def _with_text_file(text: str, prefix: str, fn):
 
 # Paths are made absolute because the Lua scripts run in PoB's src/ folder.
 
+def analyse(pob_path: str, build_xml: str, config: str | None = None, item_text: str = "", slot: str = "", removed: str = "", added: str = "") -> dict:
+    """item_text and slot: with this item put on. removed and added: with these passives changed (names separated by "|")."""
+    if not item_text:
+        return run(pob_path, "analyse.lua", os.path.abspath(build_xml), "", "", removed, added, config=config)
+    return _with_text_file(item_text, "poe2-item-", lambda p: run(
+        pob_path, "analyse.lua", os.path.abspath(build_xml), p, slot, removed, added, config=config))
+
+
+def combat(pob_path: str, build_xml: str, config: str | None = None, item_text: str = "", slot: str = "", removed: str = "", added: str = "") -> dict:
+    """item_text and slot: with this item put on. removed and added: with these passives changed (names separated by "|")."""
+    if not item_text:
+        return run(pob_path, "combat.lua", os.path.abspath(build_xml), "", "", removed, added, config=config)
+    return _with_text_file(item_text, "poe2-item-", lambda p: run(
+        pob_path, "combat.lua", os.path.abspath(build_xml), p, slot, removed, added, config=config))
+
+
 def build_info(pob_path: str, build_xml: str, config: str | None = None) -> dict:
     return run(pob_path, "build_info.lua", os.path.abspath(build_xml), config=config)
 
@@ -104,6 +120,16 @@ def compare_item(pob_path: str, build_xml: str, item_text: str, slot: str = "aut
 
 def suggest_passives(pob_path: str, build_xml: str, max_points: int = 4, top: int = 6, config: str | None = None) -> dict:
     return run(pob_path, "passives.lua", os.path.abspath(build_xml), "suggest", str(max_points), str(top), config=config)
+
+
+def anoints(pob_path: str, build_xml: str, config: str | None = None) -> dict:
+    """What each notable an amulet can allocate would add, compared with the worn amulet without its anoint."""
+    return run(pob_path, "passives.lua", os.path.abspath(build_xml), "anoint", config=config)
+
+
+def free_sockets(pob_path: str, build_xml: str, max_points: int = 4, config: str | None = None) -> dict:
+    """Free jewel sockets within reach, each with a good (not perfect) jewel in it."""
+    return run(pob_path, "passives.lua", os.path.abspath(build_xml), "sockets", str(max_points), config=config)
 
 
 def passive_power(pob_path: str, build_xml: str, max_points: int = 4, config: str | None = None) -> dict:
