@@ -17,6 +17,7 @@ local GEAR = {
 	["Helmet"] = true, ["Body Armour"] = true, ["Gloves"] = true, ["Boots"] = true, ["Belt"] = true,
 	["Amulet"] = true, ["Ring"] = true, ["Shield"] = true, ["Focus"] = true, ["Quiver"] = true,
 	["Buckler"] = true, ["Jewel"] = true,  -- jewels go into passive tree sockets
+	["Wand"] = true, ["Staff"] = true, ["Sceptre"] = true,  -- caster weapons: PoB gives them no attack values
 	["Flask"] = true, ["Charm"] = true,    -- magic only: one prefix and one suffix
 }
 local function craftable(base)
