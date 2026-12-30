@@ -195,12 +195,18 @@ def update(folder: str = FOLDER, force: bool = False, log=print) -> str | None:
     part = os.path.join(folder, EXE + ".part")
     log(f"Downloading Exiled Exchange 2 {tag} ({asset['size'] // 1048576} MB) ...")
     h = hashlib.sha256()
+    done = shown = 0
     try:
         req = urllib.request.Request(asset["browser_download_url"], headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(req, timeout=120) as r, open(part, "wb") as f:
             while chunk := r.read(1 << 20):
                 h.update(chunk)
                 f.write(chunk)
+                done += len(chunk)
+                quarter = done * 4 // asset["size"]
+                if shown < quarter < 4:  # 25, 50 and 75 %; the end has its own message
+                    shown = quarter
+                    log(f"  {quarter * 25} %")
         if h.hexdigest() != digest.removeprefix("sha256:"):
             raise RuntimeError("The download does not match its checksum; nothing was installed.")
         os.replace(part, os.path.join(folder, EXE))
@@ -209,6 +215,7 @@ def update(folder: str = FOLDER, force: bool = False, log=print) -> str | None:
             os.remove(part)
     with open(os.path.join(folder, ".version"), "w", encoding="ascii") as f:
         f.write(tag + "\n")
+    log(f"Exiled Exchange 2 {tag} is installed.")
     return tag
 
 
@@ -268,8 +275,8 @@ def mark_local(stat: str, slot: str, item_class: str | None, index: dict[str, li
 
 def main() -> int:
     """Used by setup.ps1: installs or updates Exiled Exchange 2."""
-    tag = update(force=True)
-    print(f"   Exiled Exchange 2 {tag or version()} " + ("installed in .\\ee2" if tag else "is up to date."))
+    if not update(force=True, log=lambda line: print("   " + line, flush=True)):
+        print(f"   Exiled Exchange 2 {version()} is up to date.")
     return 0
 
 
