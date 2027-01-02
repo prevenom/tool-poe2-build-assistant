@@ -161,7 +161,7 @@ local function isCandidate(node, unread)
 end
 
 -- Passives for Ambush, Darkness, Stealth and Shades, which PoB leaves out. Rated for ONE Hit of the main skill that
--- Ambushes with full Darkness, compared with the same Hit today: never comparable with a DPS value. The lines PoB drops go
+-- Ambushes with full Darkness, compared with the same Hit today: never comparable with a DPS value. The lines PoB leaves out go
 -- in as plain modifiers of an extra node. nil for a build that has none of this
 local ambushRater
 do
@@ -232,7 +232,7 @@ do
 					local kind, plain = C.ambushLine(l)
 					sd[#sd + 1] = l
 					if kind then
-						lines[#lines + 1] = plain
+						if not C.countedByPob(l) then lines[#lines + 1] = plain end
 						onAlert = onAlert or kind == "alert"
 					elseif n == target and not l:find("Maximum Darkness$") and not l:find("increased amount of Darkness", 1, true) then
 						local mod = n.mods and n.mods[i]

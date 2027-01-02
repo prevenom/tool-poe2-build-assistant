@@ -1,5 +1,5 @@
 -- What combat.py needs for a simulated fight: damage and time per use for every part of every skill, once as a normal
--- attack and once with the "with Ambushing Skills" bonuses, which PoB otherwise drops, turned into plain ones.
+-- attack and once with the "with Ambushing Skills" bonuses, which PoB otherwise leaves out, turned into plain ones.
 -- Arguments: 1 = path to the build XML, 2 = file with an item to put on first, 3 = its slot,
 -- 4 and 5 = passives to take out and to add, names separated by "|" (all optional)
 local C = dofile(POBTOOL_DIR .. "/common.lua")
@@ -11,6 +11,9 @@ if problem then C.emit({ error = problem }) return end
 local cfg = build.configTab
 local set = cfg.configSets and cfg.configSets[cfg.activeConfigSetId]
 local TITLE = "Ambush (assistant)"
+-- The simulation decides itself which attack comes out of Stealth. With this setting on, PoB would give the Ambush
+-- bonuses to every attack
+cfg.input.conditionInStealth = nil
 
 local ambush, alert, unused = C.ambushLines()
 local notParsed = {}

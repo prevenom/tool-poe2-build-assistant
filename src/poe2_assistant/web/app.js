@@ -174,7 +174,8 @@ function renderOverview() {
       `<div class="value">${fmt(o.main_damage_skill_dps)}<small>DPS</small></div>` +
       (o.skill_selected_in_pob_deals_no_damage ? `<div class="note">${esc(t("The skill selected in PoB ({skill}) deals no damage, so the strongest damage skill is shown.", { skill: o.skill_selected_in_pob_deals_no_damage }))}</div>` : "") +
       ((o.config || []).some((c) => c.setByAssistant) ? `<div class="note">${esc(t("Counted as critting regularly, so bonuses for 'no Critical Hit recently' are left out. PoB's own window shows more."))}</div>` : "") +
-      ((o.mechanicsNotCalculated || []).length ? `<div class="note">${esc(t("Not in this number (PoB does not calculate it): {list}", { list: o.mechanicsNotCalculated.map((m) => t(m.mechanic)).join(", ") }))}</div>` : "") +
+      ((o.mechanicsNotCalculated || []).some((m) => !m.settingOn) ? `<div class="note">${esc(t("Not in this number (PoB does not calculate it): {list}", { list: o.mechanicsNotCalculated.filter((m) => !m.settingOn).map((m) => t(m.mechanic)).join(", ") }))}</div>` : "") +
+      ((o.mechanicsNotCalculated || []).some((m) => m.settingOn && m.pobSetting === "Are you in Stealth?") ? `<div class="note">${esc(t("“Are you in Stealth?” is on in PoB: it gives the Ambush and Stealth bonuses to every hit, so this number is too high for steady attacks."))}</div>` : "") +
       `</div><div class="rows hero-skills">${skills.map(([n, d]) =>
         `<div class="row"><span class="n">${esc(n)}</span><span class="v">${fmt(d.dps)}</span></div>`).join("")}</div></section>` +
     `<section class="panel ov-def"><h2>${t("Defence")}</h2><div class="kvs three">` +
@@ -1228,7 +1229,7 @@ function extrasHtml() {
         (x.anoints.worn ? ` (${pct(def ? x.anoints.worn.ehpPercent : x.anoints.worn.dpsPercent)})` : ""))}</div>` : "") +
       ((def ? x.anoints.bestForDefence : x.anoints.bestForDamage) || []).slice(0, 5).map((a) => row(a.id, a.name, def ? a.ehpPercent : a.dpsPercent,
         `${def ? "DPS" : "EHP"} ${pct(def ? a.dpsPercent : a.ehpPercent)} · ${esc(a.emotions.join(", "))}${condNotes(a)}`)).join("") +
-      `<div class="note">${t("Compared with the amulet without an anoint. Notables for Ambush, Darkness, Shades or Stealth are missing here: PoB does not calculate them.")}</div>`) +
+      `<div class="note">${t("Compared with the amulet without an anoint. Notables for Ambush, Darkness, Shades or Stealth are missing here: PoB does not calculate them, or only with the setting “Are you in Stealth?” on.")}</div>`) +
     (x.anoints.ambush ? ambushHtml(x.anoints, (n, gain, more) => gainRow(n.id, n.name, gain, esc((n.emotions || []).join(", ")) + more)).replace(t("For Ambush and Darkness"), t("Anoints for Ambush and Darkness")) : "");
 }
 // Conditions PoB counts as always met (or never) for a passive; from passives.lua
