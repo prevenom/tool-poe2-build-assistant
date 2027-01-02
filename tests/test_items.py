@@ -421,6 +421,16 @@ class Assumptions(unittest.TestCase):
         self.assertIn("23 %", out["assistant_assumption"])
         self.assertIn("+0.0 %", out["mechanics_not_calculated"][0])
         self.assertIn("no setting", out["mechanics_not_calculated"][1])
+        self.assertNotIn("stealth_setting_note", out)
+
+    def test_overview_warns_about_the_stealth_setting(self):
+        def note(**m):
+            return condense_overview({"mainSkill": "Blade of Night", "dps": {"Blade of Night": {"dps": 1}}, "mechanicsNotCalculated": [
+                {"mechanic": "Ambush", "usedBy": ["Blade of Night"], "pobSetting": "Are you in Stealth?", **m}]})
+        self.assertIn("not steady damage", note(dpsPercentWithSetting=15.2)["stealth_setting_note"])
+        on = note(settingOn=True)
+        self.assertIn("too high", on["stealth_setting_note"])
+        self.assertIn("is on", on["mechanics_not_calculated"][0])
 
     def test_mana_fixes_mark_leech_and_life_cost(self):
         out = mana_fixes({"mainSkill": "Blade of Night", "spiritFree": 10, "balance": -34.1, "options": [

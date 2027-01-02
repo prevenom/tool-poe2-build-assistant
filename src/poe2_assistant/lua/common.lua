@@ -353,9 +353,9 @@ end
 -- Mechanics the build uses that PoB does not calculate (or only partly). Found by words in the
 -- allocated nodes, the skill gems' descriptions and the equipped items. Where PoB has a setting for
 -- the mechanic, the tool switches it on once and reports how much the main skill's damage changes:
--- 0 % means PoB counts nothing for it in this build.
+-- 0 % means PoB counts nothing for it in this build. Ambush bonuses count with "in Stealth", but then for every hit.
 M.MECHANICS = {
-	{ name = "Ambush", words = { "ambush" } },
+	{ name = "Ambush", words = { "ambush" }, setting = "conditionInStealth", settingLabel = "Are you in Stealth?" },
 	{ name = "Darkness", words = { "darkness" } },
 	{ name = "Shades", words = { "shade" } },
 	{ name = "Stealth", words = { "stealth" }, setting = "conditionInStealth", settingLabel = "Are you in Stealth?" },
@@ -390,7 +390,7 @@ function M.uncalculatedMechanics(mainIdx, baseDps)
 			end
 		end
 	end
-	local res = {}
+	local res, measured = {}, {}
 	for _, m in ipairs(M.MECHANICS) do
 		local sources, seen = {}, {}
 		for _, t in ipairs(texts) do
@@ -406,7 +406,11 @@ function M.uncalculatedMechanics(mainIdx, baseDps)
 			table.sort(sources)
 			local e = { mechanic = m.name, usedBy = sources }
 			local input = build.configTab.input
-			if m.setting and not input[m.setting] and baseDps and baseDps > 0 then
+			if m.setting and input[m.setting] then
+				e.pobSetting, e.settingOn = m.settingLabel, true
+			elseif m.setting and measured[m.setting] then
+				e.pobSetting, e.dpsPercentWithSetting = m.settingLabel, measured[m.setting]
+			elseif m.setting and baseDps and baseDps > 0 then
 				input[m.setting] = true
 				build.configTab:BuildModList()
 				build.buildFlag = true
@@ -420,6 +424,7 @@ function M.uncalculatedMechanics(mainIdx, baseDps)
 					local dps = M.dps(o)
 					e.pobSetting = m.settingLabel
 					e.dpsPercentWithSetting = math.floor((dps / baseDps - 1) * 1000 + 0.5) / 10
+					measured[m.setting] = e.dpsPercentWithSetting
 				end
 			end
 			res[#res + 1] = e
@@ -600,7 +605,7 @@ function M.gemStats(statSet, level)
 	return res
 end
 
--- What PoB drops, as a plain modifier it can calculate: "15% increased Damage with Ambushing Skills" -> "15% increased
+-- What PoB leaves out, as a plain modifier it always calculates: "15% increased Damage with Ambushing Skills" -> "15% increased
 -- Attack Damage". Returns "ambush" or "alert" (only against High Alert Enemies) and the plain line
 function M.ambushLine(text)
 	local dmg = text:match("^(%d+)%% increased Damage with Ambushing Skills$")
@@ -635,12 +640,21 @@ function M.buildLines(withoutGranted)
 	return out
 end
 
+-- Does PoB count this Ambush line by itself? Newer versions do while "Are you in Stealth?" is on, and then for every
+-- attack; the plain form on top would count it twice
+function M.countedByPob(text)
+	if not build.configTab.input.conditionInStealth then return false end
+	local mods, extra = modLib.parseMod(text)
+	return mods ~= nil and #mods > 0 and not extra
+end
+
 -- The build's Ambush and High Alert lines as plain modifiers, and the Ambush lines that have no such form
 function M.ambushLines(withoutGranted)
 	local ambush, alert, unused = {}, {}, {}
 	for _, text in ipairs(M.buildLines(withoutGranted)) do
 		local kind, plain = M.ambushLine(text)
-		if kind then table.insert(kind == "ambush" and ambush or alert, plain)
+		if kind then
+			if not M.countedByPob(text) then table.insert(kind == "ambush" and ambush or alert, plain) end
 		elseif text:lower():find("ambush", 1, true) then unused[#unused + 1] = text end
 	end
 	return ambush, alert, unused

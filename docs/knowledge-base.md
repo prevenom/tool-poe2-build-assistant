@@ -37,7 +37,7 @@ local model about them with `python tests/ask_questions.py <folder> --catalogue 
 ## Simulated fight
 
 `simulate_fight` (`combat.py`, `lua/combat.lua`) plays 60 seconds against one boss. PoB supplies damage, speed, cost and cooldown of every part of every
-attack, once more with the "with Ambushing Skills" bonuses it otherwise drops. The simulation adds Stealth, Ambush, Darkness, Shade copies, Eclipse, Dark
+attack, once more with the "with Ambushing Skills" bonuses it otherwise leaves out. PoB's setting "Are you in Stealth?" is switched off for this. The simulation adds Stealth, Ambush, Darkness, Shade copies, Eclipse, Dark
 Torture, Heavy Stun and mana, by the rules in the game's texts. It tries many simple orders of skills and reports the best one.
 
 - **The result is a range.** `ASSUMPTIONS` lists what the texts leave open; a careful and a best run bracket it, and the result says how much each
@@ -51,6 +51,8 @@ Torture, Heavy Stun and mana, by the rules in the game's texts. It tries many si
 - **List "For Ambush and Darkness"** (`suggest_passives`, `anoint_options`, Tree view): the gain of ONE Ambush hit of the main skill with full Darkness.
   Lines about Ambushing Skills and High Alert go into PoB as plain attack modifiers on top of those the build already has; more maximum Darkness
   counts 2 % more damage per point times the increased amount consumed. Passives without a number are listed as text. It is no DPS value.
+- **"Are you in Stealth?" in PoB:** newer versions count the "with Ambushing Skills" bonuses while it is on, but for every attack. Leave it off for steady
+  damage. If it is on, the lists do not add those bonuses a second time.
 - **Settings that are off:** a support such as Retreat III shows 0 % while its condition is not ticked in PoB's Configuration. The gem tools name that setting.
 - **Anoints and Glory:** notables an amulet allocates count like allocated ones. "Increased Glory generation" speeds up the Glory that Eclipse gets from
   Darkness; that is read from the wording, not recorded in game yet, and the result says so under `assumed`.

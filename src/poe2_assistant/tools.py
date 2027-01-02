@@ -476,12 +476,19 @@ def condense_overview(r: dict) -> dict:
     if mech:
         out["mechanics_not_calculated"] = [
             f"{m['mechanic']} (used by {', '.join(m['usedBy'])})"
-            + (f"; PoB's setting '{m['pobSetting']}' changes main skill damage by {m['dpsPercentWithSetting']:+.1f} %"
+            + (f"; PoB's setting '{m['pobSetting']}' is on" if m.get("settingOn") else
+               f"; PoB's setting '{m['pobSetting']}' changes main skill damage by {m['dpsPercentWithSetting']:+.1f} %"
                if m.get("pobSetting") else "; PoB has no setting for it")
             for m in mech]
         out["mechanics_note"] = ("PoB does not calculate these mechanics, or only partly, so the build's real damage is "
                                  "higher than PoB's number. Nodes, gems and items that feed them show too little value. "
                                  "The tool has no estimate of how much: name the mechanic, do not guess a number.")
+        stealth = next((m for m in mech if m["mechanic"] in ("Ambush", "Stealth") and m.get("pobSetting")), None)
+        if stealth and (stealth.get("settingOn") or stealth.get("dpsPercentWithSetting")):
+            out["stealth_setting_note"] = (
+                f"With '{stealth['pobSetting']}' on, PoB gives the Ambush and Stealth bonuses to every hit, although in game only attacks out of "
+                "Stealth get them: " + ("it is on in this build, so PoB's damage is too high for steady attacks."
+                                        if stealth.get("settingOn") else "that number is not steady damage. Ambush and Stealth share the setting: do not add them up."))
     crit = next((c for c in out.get("config") or [] if c.get("setByAssistant")), None)
     if crit:
         out["assistant_assumption"] = (
@@ -1120,7 +1127,7 @@ def condense_anoints(r: dict) -> dict:
         "best_for_both": [entry(n) for n in (r.get("bestForBoth") or [])[:3]],
         **ambush_choices(r, distance=False),
         "note": "Compared with the amulet without an anoint; a new anoint replaces the old one. Notables that only help Ambush, Darkness, "
-                "Shades or Stealth are missing in the best_for lists because PoB does not calculate them; for a build that uses these mechanics "
+                "Shades or Stealth are missing in the best_for lists because PoB does not calculate them, or only with 'Are you in Stealth?' on; for a build that uses these mechanics "
                 "for_ambush_and_darkness has them. The tool knows no prices of the emotions.",
     }
 
